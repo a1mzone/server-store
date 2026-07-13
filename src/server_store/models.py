@@ -184,6 +184,15 @@ class OrderLine(Base):
     config: Mapped["Config"] = relationship(back_populates="order_lines")
 
 
+class InvoiceCounter(Base):
+    """Atomic per-year counter backing internal invoice numbering."""
+
+    __tablename__ = "invoice_counters"
+
+    year: Mapped[int] = mapped_column(primary_key=True)
+    last_seq: Mapped[int] = mapped_column(default=0)
+
+
 class Invoice(Base):
     __tablename__ = "invoices"
 
