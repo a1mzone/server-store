@@ -3,6 +3,7 @@ from typing import Annotated
 import typer
 from rich.table import Table
 
+from server_store.invoicing.pdf import generate_invoice_pdf
 from server_store.services import invoices
 from server_store.cli.util import console, session_scope
 
@@ -41,3 +42,11 @@ def show(invoice_id: Annotated[int, typer.Argument()]) -> None:
         console.print(f"  Order: #{inv.order_id}")
         console.print(f"  Issued: {inv.issue_date}  Due: {inv.due_date or '-'}")
         console.print(f"  PDF: {inv.pdf_path or 'not generated yet'}")
+
+
+@app.command("generate")
+def generate(invoice_id: Annotated[int, typer.Argument()]) -> None:
+    """Generate (or regenerate) the PDF for an invoice."""
+    with session_scope() as session:
+        path = generate_invoice_pdf(session, invoice_id)
+        console.print(f"[green]Generated[/green] {path}")
