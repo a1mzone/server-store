@@ -1,0 +1,87 @@
+# Server Store
+
+Inventory, config-building, and invoicing for a refurbished server business
+(machines bought as barebones, built up into sellable configs from spare
+parts, sold to customers on marketplaces like Bobshop).
+
+## How it fits together
+
+1. **Add a machine** - a barebone/chassis you bought, with its spec (form
+   factor, sockets, slots, bays, etc).
+2. **Stock parts** - CPUs, RAM, disks, etc. go into a shared parts catalog
+   and inventory pool.
+3. **Build a config** - pick a machine, allocate parts out of inventory into
+   it. This is a specific sellable build (e.g. "R730 32-core/128GB").
+   Allocating a part decrements it from spare-parts stock.
+4. **Mark it available**, then **sell it** to a customer. This creates an
+   order, marks the config/machine sold, and auto-generates an invoice with
+   a gap-free internal number (`INV-<year>-<seq>`) alongside an optional
+   external reference (e.g. a Bobshop order id).
+5. **Generate the invoice PDF** and send it to the customer yourself.
+
+Both the CLI and the local web app drive the same service layer
+(`src/server_store/services/`), so data created in one shows up in the
+other immediately.
+
+## Setup
+
+Requires Postgres running locally and [uv](https://docs.astral.sh/uv/).
+
+```bash
+createdb server_store
+cp .env.example .env   # adjust DATABASE_URL / store details if needed
+uv sync
+uv run alembic upgrade head
+```
+
+## CLI
+
+```bash
+uv run store --help
+
+uv run store machine add --manufacturer Dell --model R730 --form-factor "2U rack" \
+  --cpu-sockets 2 --ram-slots 24 --drive-bays 8 --purchase-price 3500 \
+  --purchase-date 2026-07-01 --source "Bulk lot auction" --condition refurbished
+
+uv run store part add --category cpu --manufacturer Intel --model "Xeon E5-2690 v4"
+uv run store inventory stock --part-id 1 --quantity 4 --unit-cost 150 --condition used
+
+uv run store config create --name "R730 32-core/128GB" --machine-id 1 --sale-price 1800
+uv run store config allocate --config-id 1 --part-id 1 --quantity 2
+uv run store config available 1
+
+uv run store customer add --name "Jane Doe" --email jane@example.com
+uv run store order sell --config-id 1 --customer-id 1 --external-ref BOB-88221
+
+uv run store invoice generate 1
+```
+
+Run `uv run store <noun> --help` (machine, part, inventory, config,
+customer, order, invoice) to see every command.
+
+## Web app
+
+```bash
+uv run store-web
+# or: uv run uvicorn server_store.web.app:app --reload
+```
+
+Then open http://127.0.0.1:8000 - it covers the same workflow through
+forms, plus PDF download links on the invoice pages.
+
+## Data model
+
+- `Machine` - a physical chassis, one row per unit.
+- `Part` - catalog entry for a kind of component (e.g. a specific CPU
+  model); `InventoryItem` rows track stock lots (quantity, cost, condition)
+  against a part.
+- `Config` - a machine plus a set of allocated parts (`ConfigPart`); its
+  status moves draft -> available -> sold.
+- `Customer`, `Order` / `OrderLine`, `Invoice` - the sales side. An order's
+  invoice carries both the internal number and an optional external
+  reference.
+
+## Later
+
+A public site for customers to configure a build from live inventory is the
+next step, sitting on top of the same service layer and database.
