@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Add Customer - Server Store{% endblock %}
+{% block content %}
+  <h1>Add customer</h1>
+  <form class="stacked" method="post" action="/customers/new">
+    <label>Name <input name="name" required></label>
+    <label>Email <input name="email" type="email"></label>
+    <label>Phone <input name="phone"></label>
+    <label>Company <input name="company"></label>
+    <label>Address <textarea name="address" rows="3"></textarea></label>
+    <label>Bobshop username <input name="bobshop_username"></label>
+    <label>Notes <textarea name="notes" rows="3"></textarea></label>
+    <button type="submit">Add customer</button>
+  </form>
+{% endblock %}

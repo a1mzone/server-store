@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Server Store{% endblock %}
+{% block content %}
+  <h1>Dashboard</h1>
+  <div class="cards">
+    <div class="card">
+      <div class="count">{{ counts.machines_in_stock }}</div>
+      <div class="label">Machines in stock</div>
+    </div>
+    <div class="card">
+      <div class="count">{{ counts.configs_available }}</div>
+      <div class="label">Configs available for sale</div>
+    </div>
+    <div class="card">
+      <div class="count">{{ counts.inventory_lots }}</div>
+      <div class="label">Inventory lots</div>
+    </div>
+    <div class="card">
+      <div class="count">{{ counts.orders }}</div>
+      <div class="label">Orders</div>
+    </div>
+  </div>
+
+  <p class="muted">
+    Typical flow: add a <a href="/machines/new">machine</a> &rarr; stock
+    <a href="/parts/new">parts</a> and <a href="/inventory/new">inventory</a> &rarr;
+    build a <a href="/configs/new">config</a> and allocate parts to it &rarr;
+    mark it available &rarr; <a href="/orders/new">sell it</a> to a customer,
+    which generates an invoice.
+  </p>
+{% endblock %}

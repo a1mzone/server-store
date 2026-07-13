@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Configs - Server Store{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Configs</h1>
+    <a class="button" href="/configs/new">Build a config</a>
+  </div>
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Machine</th><th>Status</th><th>Sale price</th></tr></thead>
+    <tbody>
+      {% for c in configs %}
+      <tr>
+        <td><a href="/configs/{{ c.id }}">#{{ c.id }}</a></td>
+        <td>{{ c.name }}</td>
+        <td>{{ c.machine.manufacturer }} {{ c.machine.model }}</td>
+        <td><span class="badge {{ c.status.value }}">{{ c.status.value }}</span></td>
+        <td>{{ "%.2f"|format(c.sale_price) if c.sale_price is not none else "-" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="muted">No configs yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

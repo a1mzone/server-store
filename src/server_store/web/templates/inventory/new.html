@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Stock Parts - Server Store{% endblock %}
+{% block content %}
+  <h1>Stock parts</h1>
+  {% if not parts %}
+    <p class="muted">No parts in the catalog yet. <a href="/parts/new">Add one first</a>.</p>
+  {% else %}
+  <form class="stacked" method="post" action="/inventory/new">
+    <label>Part
+      <select name="part_id" required>
+        {% for p in parts %}
+        <option value="{{ p.id }}">{{ p.category }} - {{ p.manufacturer }} {{ p.model }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Quantity <input name="quantity" type="number" min="1" required></label>
+    <label>Unit cost <input name="unit_cost" type="number" step="0.01"></label>
+    <label>Condition <input name="condition" placeholder="used"></label>
+    <label>Location <input name="location"></label>
+    <label>Acquired date <input name="acquired_date" type="date"></label>
+    <label>Notes <textarea name="notes" rows="3"></textarea></label>
+    <button type="submit">Add stock</button>
+  </form>
+  {% endif %}
+{% endblock %}

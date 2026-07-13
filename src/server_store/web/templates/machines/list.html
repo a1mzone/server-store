@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Machines - Server Store{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Machines</h1>
+    <a class="button" href="/machines/new">Add machine</a>
+  </div>
+  <table>
+    <thead>
+      <tr><th>ID</th><th>Manufacturer</th><th>Model</th><th>Form Factor</th><th>Status</th><th>Condition</th><th>Purchase Price</th></tr>
+    </thead>
+    <tbody>
+      {% for m in machines %}
+      <tr>
+        <td><a href="/machines/{{ m.id }}">#{{ m.id }}</a></td>
+        <td>{{ m.manufacturer }}</td>
+        <td>{{ m.model }}</td>
+        <td>{{ m.form_factor or "-" }}</td>
+        <td><span class="badge {{ m.status.value }}">{{ m.status.value }}</span></td>
+        <td>{{ m.condition or "-" }}</td>
+        <td>{{ "%.2f"|format(m.purchase_price) if m.purchase_price is not none else "-" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">No machines yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

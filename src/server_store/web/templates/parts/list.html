@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Parts - Server Store{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Parts</h1>
+    <a class="button" href="/parts/new">Add part</a>
+  </div>
+  <table>
+    <thead><tr><th>ID</th><th>Category</th><th>Manufacturer</th><th>Model</th></tr></thead>
+    <tbody>
+      {% for p in parts %}
+      <tr>
+        <td>#{{ p.id }}</td>
+        <td>{{ p.category }}</td>
+        <td>{{ p.manufacturer }}</td>
+        <td>{{ p.model }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No parts yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

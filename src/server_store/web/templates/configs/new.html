@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Build Config - Server Store{% endblock %}
+{% block content %}
+  <h1>Build a config</h1>
+  {% if not machines %}
+    <p class="muted">No machines yet. <a href="/machines/new">Add one first</a>.</p>
+  {% else %}
+  <form class="stacked" method="post" action="/configs/new">
+    <label>Name <input name="name" required placeholder="R730 32-core/128GB"></label>
+    <label>Machine
+      <select name="machine_id" required>
+        {% for m in machines %}
+        <option value="{{ m.id }}">#{{ m.id }} {{ m.manufacturer }} {{ m.model }} ({{ m.status.value }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>Description <textarea name="description" rows="3"></textarea></label>
+    <label>Sale price <input name="sale_price" type="number" step="0.01"></label>
+    <button type="submit">Create config</button>
+  </form>
+  {% endif %}
+{% endblock %}

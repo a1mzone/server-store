@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Config #{{ config.id }} - Server Store{% endblock %}
+{% block content %}
+  <h1>Config #{{ config.id }}: {{ config.name }}
+    <span class="badge {{ config.status.value }}">{{ config.status.value }}</span>
+  </h1>
+  <p>Machine: <a href="/machines/{{ config.machine.id }}">#{{ config.machine.id }} {{ config.machine.manufacturer }} {{ config.machine.model }}</a></p>
+  <p>Sale price: {{ "%.2f"|format(config.sale_price) if config.sale_price is not none else "-" }}</p>
+  {% if config.description %}<p>{{ config.description }}</p>{% endif %}
+
+  {% if config.status.value == "draft" %}
+    <form method="post" action="/configs/{{ config.id }}/available" style="margin-bottom:1.5rem">
+      <button type="submit">Mark available for sale</button>
+    </form>
+  {% endif %}
+
+  <h2>Allocated parts</h2>
+  <table>
+    <thead><tr><th>Part</th><th>Category</th><th>Quantity</th>{% if config.status.value != "sold" %}<th>Actions</th>{% endif %}</tr></thead>
+    <tbody>
+      {% for cp in config.parts %}
+      <tr>
+        <td>{{ cp.part.manufacturer }} {{ cp.part.model }}</td>
+        <td>{{ cp.part.category }}</td>
+        <td>{{ cp.quantity }}</td>
+        {% if config.status.value != "sold" %}
+        <td>
+          <form class="inline" method="post" action="/configs/{{ config.id }}/deallocate">
+            <input type="hidden" name="part_id" value="{{ cp.part.id }}">
+            <input type="hidden" name="quantity" value="1">
+            <button type="submit" class="secondary">Return 1 to stock</button>
+          </form>
+        </td>
+        {% endif %}
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No parts allocated yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if config.status.value != "sold" %}
+  <h2>Allocate a part</h2>
+  {% if not parts %}
+    <p class="muted">No parts in the catalog yet. <a href="/parts/new">Add one first</a>.</p>
+  {% else %}
+  <form class="inline" method="post" action="/configs/{{ config.id }}/allocate">
+    <select name="part_id" required>
+      {% for p in parts %}
+      <option value="{{ p.id }}">{{ p.category }} - {{ p.manufacturer }} {{ p.model }}</option>
+      {% endfor %}
+    </select>
+    <input name="quantity" type="number" min="1" value="1" style="width:5rem" required>
+    <button type="submit">Allocate</button>
+  </form>
+  {% endif %}
+  {% endif %}
+{% endblock %}

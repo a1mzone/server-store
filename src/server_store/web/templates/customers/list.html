@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Customers - Server Store{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Customers</h1>
+    <a class="button" href="/customers/new">Add customer</a>
+  </div>
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Phone</th><th>Company</th><th>Bobshop username</th></tr></thead>
+    <tbody>
+      {% for c in customers %}
+      <tr>
+        <td>#{{ c.id }}</td>
+        <td>{{ c.name }}</td>
+        <td>{{ c.email or "-" }}</td>
+        <td>{{ c.phone or "-" }}</td>
+        <td>{{ c.company or "-" }}</td>
+        <td>{{ c.bobshop_username or "-" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No customers yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

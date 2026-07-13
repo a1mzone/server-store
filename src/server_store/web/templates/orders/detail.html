@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Order #{{ order.id }} - Server Store{% endblock %}
+{% block content %}
+  <h1>Order #{{ order.id }}
+    <span class="badge {{ order.status.value }}">{{ order.status.value }}</span>
+  </h1>
+  <p>Customer: {{ order.customer.name }} {% if order.customer.email %}({{ order.customer.email }}){% endif %}</p>
+  <p>Date: {{ order.order_date }} &middot; External ref: {{ order.external_ref or "-" }}</p>
+
+  <table>
+    <thead><tr><th>Config</th><th>Machine</th><th>Quantity</th><th>Unit price</th><th>Line total</th></tr></thead>
+    <tbody>
+      {% for line in order.lines %}
+      <tr>
+        <td><a href="/configs/{{ line.config.id }}">{{ line.config.name }}</a></td>
+        <td>{{ line.config.machine.manufacturer }} {{ line.config.machine.model }}</td>
+        <td>{{ line.quantity }}</td>
+        <td>{{ "%.2f"|format(line.unit_price) }}</td>
+        <td>{{ "%.2f"|format(line.line_total) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if order.invoice %}
+  <h2>Invoice</h2>
+  <p>
+    <a href="/invoices/{{ order.invoice.id }}">{{ order.invoice.internal_number }}</a>
+    &middot; due {{ order.invoice.due_date or "-" }}
+    &middot; <span class="badge {{ order.invoice.status.value }}">{{ order.invoice.status.value }}</span>
+  </p>
+  {% endif %}
+{% endblock %}

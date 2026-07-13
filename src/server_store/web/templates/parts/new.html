@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Add Part - Server Store{% endblock %}
+{% block content %}
+  <h1>Add part</h1>
+  <form class="stacked" method="post" action="/parts/new">
+    <label>Category
+      <select name="category" required>
+        <option value="cpu">CPU</option>
+        <option value="ram">RAM</option>
+        <option value="disk">Disk</option>
+        <option value="psu">PSU</option>
+        <option value="nic">NIC</option>
+        <option value="gpu">GPU</option>
+        <option value="raid_card">RAID card</option>
+        <option value="cable">Cable</option>
+        <option value="other">Other</option>
+      </select>
+    </label>
+    <label>Manufacturer <input name="manufacturer" required></label>
+    <label>Model <input name="model" required></label>
+    <label>Spec notes <textarea name="spec_notes" rows="3"></textarea></label>
+    <button type="submit">Add part</button>
+  </form>
+{% endblock %}

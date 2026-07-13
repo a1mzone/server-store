@@ -1,0 +1,66 @@
+from datetime import date
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy.orm import Session
+
+from server_store.services import machines
+from server_store.web.deps import get_db
+from server_store.web.templating import templates
+
+router = APIRouter(prefix="/machines", tags=["machines"])
+
+
+@router.get("")
+def list_machines(request: Request, db: Session = Depends(get_db)):
+    rows = machines.list_machines(db)
+    return templates.TemplateResponse(request, "machines/list.html", {"machines": rows})
+
+
+@router.get("/new")
+def new_machine_form(request: Request):
+    return templates.TemplateResponse(request, "machines/new.html", {})
+
+
+@router.post("/new")
+def create_machine(
+    request: Request,
+    manufacturer: str = Form(...),
+    model: str = Form(...),
+    form_factor: str = Form(""),
+    cpu_sockets: str = Form(""),
+    ram_slots: str = Form(""),
+    drive_bays: str = Form(""),
+    psu: str = Form(""),
+    serial_number: str = Form(""),
+    condition: str = Form(""),
+    purchase_price: str = Form(""),
+    purchase_date: str = Form(""),
+    source: str = Form(""),
+    spec_notes: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    machine = machines.add_machine(
+        db,
+        manufacturer=manufacturer,
+        model=model,
+        form_factor=form_factor or None,
+        cpu_sockets=int(cpu_sockets) if cpu_sockets else None,
+        ram_slots=int(ram_slots) if ram_slots else None,
+        drive_bays=int(drive_bays) if drive_bays else None,
+        psu=psu or None,
+        spec_notes=spec_notes or None,
+        serial_number=serial_number or None,
+        condition=condition or None,
+        purchase_price=Decimal(purchase_price) if purchase_price else None,
+        purchase_date=date.fromisoformat(purchase_date) if purchase_date else None,
+        source=source or None,
+    )
+    return RedirectResponse(f"/machines/{machine.id}", status_code=303)
+
+
+@router.get("/{machine_id}")
+def show_machine(request: Request, machine_id: int, db: Session = Depends(get_db)):
+    machine = machines.get_machine(db, machine_id)
+    return templates.TemplateResponse(request, "machines/detail.html", {"machine": machine})

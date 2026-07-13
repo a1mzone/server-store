@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Orders - Server Store{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Orders</h1>
+    <a class="button" href="/orders/new">Sell a config</a>
+  </div>
+  <table>
+    <thead><tr><th>ID</th><th>Customer</th><th>Date</th><th>External ref</th><th>Status</th><th>Total</th></tr></thead>
+    <tbody>
+      {% for o in orders %}
+      <tr>
+        <td><a href="/orders/{{ o.id }}">#{{ o.id }}</a></td>
+        <td>{{ o.customer.name }}</td>
+        <td>{{ o.order_date }}</td>
+        <td>{{ o.external_ref or "-" }}</td>
+        <td><span class="badge {{ o.status.value }}">{{ o.status.value }}</span></td>
+        <td>{{ "%.2f"|format(o.lines | sum(attribute="line_total")) if o.lines else "0.00" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" class="muted">No orders yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

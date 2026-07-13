@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Inventory - Server Store{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Inventory</h1>
+    <a class="button" href="/inventory/new">Stock parts</a>
+  </div>
+  <table>
+    <thead><tr><th>Lot</th><th>Part</th><th>Category</th><th>Qty on hand</th><th>Unit cost</th><th>Condition</th><th>Location</th></tr></thead>
+    <tbody>
+      {% for item in inventory %}
+      <tr>
+        <td>#{{ item.id }}</td>
+        <td>{{ item.part.manufacturer }} {{ item.part.model }}</td>
+        <td>{{ item.part.category }}</td>
+        <td>{{ item.quantity_on_hand }}</td>
+        <td>{{ "%.2f"|format(item.unit_cost) if item.unit_cost is not none else "-" }}</td>
+        <td>{{ item.condition or "-" }}</td>
+        <td>{{ item.location or "-" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">No inventory yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

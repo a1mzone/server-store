@@ -20,6 +20,7 @@ dependencies = [
 
 [project.scripts]
 store = "server_store.cli.main:app"
+store-web = "server_store.web.__main__:main"
 
 [build-system]
 requires = ["hatchling"]

@@ -183,6 +183,10 @@ class OrderLine(Base):
     order: Mapped["Order"] = relationship(back_populates="lines")
     config: Mapped["Config"] = relationship(back_populates="order_lines")
 
+    @property
+    def line_total(self) -> Decimal:
+        return self.unit_price * self.quantity
+
 
 class InvoiceCounter(Base):
     """Atomic per-year counter backing internal invoice numbering."""

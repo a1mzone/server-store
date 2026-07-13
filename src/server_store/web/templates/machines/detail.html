@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Machine #{{ machine.id }} - Server Store{% endblock %}
+{% block content %}
+  <h1>Machine #{{ machine.id }}: {{ machine.manufacturer }} {{ machine.model }}
+    <span class="badge {{ machine.status.value }}">{{ machine.status.value }}</span>
+  </h1>
+  <table>
+    <tr><th>Form factor</th><td>{{ machine.form_factor or "-" }}</td></tr>
+    <tr><th>CPU sockets</th><td>{{ machine.cpu_sockets or "-" }}</td></tr>
+    <tr><th>RAM slots</th><td>{{ machine.ram_slots or "-" }}</td></tr>
+    <tr><th>Drive bays</th><td>{{ machine.drive_bays or "-" }}</td></tr>
+    <tr><th>PSU</th><td>{{ machine.psu or "-" }}</td></tr>
+    <tr><th>Serial number</th><td>{{ machine.serial_number or "-" }}</td></tr>
+    <tr><th>Condition</th><td>{{ machine.condition or "-" }}</td></tr>
+    <tr><th>Purchased</th><td>{{ machine.purchase_date or "-" }} for {{ "%.2f"|format(machine.purchase_price) if machine.purchase_price is not none else "-" }} from {{ machine.source or "-" }}</td></tr>
+    {% if machine.spec_notes %}<tr><th>Notes</th><td>{{ machine.spec_notes }}</td></tr>{% endif %}
+  </table>
+
+  <h2>Configs built on this machine</h2>
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Status</th><th>Sale price</th></tr></thead>
+    <tbody>
+      {% for c in machine.configs %}
+      <tr>
+        <td><a href="/configs/{{ c.id }}">#{{ c.id }}</a></td>
+        <td>{{ c.name }}</td>
+        <td><span class="badge {{ c.status.value }}">{{ c.status.value }}</span></td>
+        <td>{{ "%.2f"|format(c.sale_price) if c.sale_price is not none else "-" }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No configs built yet. <a href="/configs/new">Start one</a>.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}
