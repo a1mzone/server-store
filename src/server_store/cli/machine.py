@@ -8,7 +8,8 @@ from rich.table import Table
 from server_store.models import MachineStatus
 from server_store.seed_suggestions import known_specs
 from server_store.services import machines
-from server_store.cli.util import console, session_scope
+from server_store.services.receiving import DiskLine, ExtraLine, RamLine, receive_machine
+from server_store.cli.util import console, err_console, session_scope
 
 app = typer.Typer(help="Manage barebone/chassis machines you've bought for refurbishment.")
 
@@ -67,6 +68,131 @@ def add(
             source=source,
         )
         console.print(f"[green]Added machine #{machine.id}[/green]: {machine.manufacturer} {machine.model}")
+
+
+def _parse_ram(raw: str) -> RamLine:
+    parts = [p.strip() for p in raw.split("|")]
+    if len(parts) < 2:
+        raise typer.BadParameter(f"--ram '{raw}': expected 'qty|capacity_gb|speed_mhz|module_type|ecc|manufacturer'")
+    parts += [""] * (6 - len(parts))
+    qty, capacity, speed, module_type, ecc, manufacturer = parts
+    try:
+        return RamLine(
+            quantity=int(qty),
+            capacity_gb=int(capacity),
+            speed_mhz=int(speed) if speed else None,
+            module_type=module_type or None,
+            ecc=ecc.strip().lower() in ("ecc", "true", "1", "yes"),
+            manufacturer=manufacturer or "Unknown",
+        )
+    except ValueError as exc:
+        raise typer.BadParameter(f"--ram '{raw}': qty and capacity_gb must be numbers") from exc
+
+
+def _parse_disk(raw: str) -> DiskLine:
+    parts = [p.strip() for p in raw.split("|")]
+    if len(parts) < 2:
+        raise typer.BadParameter(f"--disk '{raw}': expected 'qty|capacity_gb|interface|manufacturer'")
+    parts += [""] * (4 - len(parts))
+    qty, capacity, interface, manufacturer = parts
+    try:
+        return DiskLine(
+            quantity=int(qty), capacity_gb=int(capacity), interface=interface or None, manufacturer=manufacturer or "Unknown"
+        )
+    except ValueError as exc:
+        raise typer.BadParameter(f"--disk '{raw}': qty and capacity_gb must be numbers") from exc
+
+
+def _parse_extra(raw: str, *, category: str | None = None) -> ExtraLine:
+    parts = [p.strip() for p in raw.split("|")]
+    if category is not None:
+        if len(parts) < 2:
+            raise typer.BadParameter(f"'{raw}': expected 'manufacturer|model'")
+        parts += [""] * (3 - len(parts))
+        manufacturer, model, qty = parts
+        cat = category
+    else:
+        if len(parts) < 3:
+            raise typer.BadParameter(f"--extra '{raw}': expected 'category|manufacturer|model|qty'")
+        parts += [""] * (4 - len(parts))
+        cat, manufacturer, model, qty = parts
+    try:
+        return ExtraLine(category=cat, manufacturer=manufacturer, model=model, quantity=int(qty) if qty else 1)
+    except ValueError as exc:
+        raise typer.BadParameter(f"'{raw}': qty must be a number") from exc
+
+
+@app.command("receive")
+def receive(
+    manufacturer: Annotated[str, typer.Option()],
+    model: Annotated[str, typer.Option()],
+    config_name: Annotated[str | None, typer.Option(help="Defaults to '<manufacturer> <model> - as received'")] = None,
+    sale_price: Annotated[float | None, typer.Option()] = None,
+    ram: Annotated[
+        list[str], typer.Option(help="Repeatable. 'qty|capacity_gb|speed_mhz|module_type|ecc|manufacturer'")
+    ] = [],
+    disk: Annotated[list[str], typer.Option(help="Repeatable. 'qty|capacity_gb|interface|manufacturer'")] = [],
+    nic: Annotated[str | None, typer.Option(help="'manufacturer|model'")] = None,
+    raid: Annotated[str | None, typer.Option(help="'manufacturer|model'")] = None,
+    extra: Annotated[list[str], typer.Option(help="Repeatable. 'category|manufacturer|model|qty'")] = [],
+    condition: Annotated[str | None, typer.Option()] = None,
+    purchase_price: Annotated[float | None, typer.Option()] = None,
+    purchase_date: Annotated[str | None, typer.Option(help="ISO format, e.g. 2026-07-13")] = None,
+    source: Annotated[str | None, typer.Option()] = None,
+    bay_size: Annotated[str | None, typer.Option(help='2.5", 3.5", or mixed')] = None,
+) -> None:
+    """Add a machine and everything it came installed with - RAM, disks, a
+    NIC/daughter card, a RAID card, and any other non-standard cards - in one
+    shot. Builds a draft config on the machine with it all allocated.
+
+    Example:
+
+      store machine receive --manufacturer Dell --model "PowerEdge R730" \\
+        --ram "8|32|2666|DDR4|ecc|Samsung" --ram "8|16|2666|DDR4|ecc|Samsung" \\
+        --disk "8|600|SAS|Seagate" \\
+        --nic "Dell|Broadcom 5720 QP 1GbE NDC" --raid "Dell|PERC H730" \\
+        --extra "gpu|NVIDIA|Tesla P4|1"
+    """
+    spec = known_specs(manufacturer, model)
+    cpu_sockets = spec.get("cpu_sockets") if spec else None
+    ram_slots = spec.get("ram_slots") if spec else None
+    if spec:
+        console.print(f"[dim]Using known spec for {manufacturer} {model}: {spec}[/dim]")
+
+    try:
+        ram_lines = [_parse_ram(r) for r in ram]
+        disk_lines = [_parse_disk(d) for d in disk]
+        nic_line = _parse_extra(nic, category="nic") if nic else None
+        raid_line = _parse_extra(raid, category="raid_card") if raid else None
+        extra_lines = [_parse_extra(e) for e in extra]
+    except typer.BadParameter as exc:
+        err_console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(code=1) from exc
+
+    with session_scope() as session:
+        machine, config = receive_machine(
+            session,
+            machine_kwargs=dict(
+                manufacturer=manufacturer,
+                model=model,
+                cpu_sockets=cpu_sockets,
+                ram_slots=ram_slots,
+                bay_size=bay_size,
+                condition=condition,
+                purchase_price=Decimal(str(purchase_price)) if purchase_price is not None else None,
+                purchase_date=date.fromisoformat(purchase_date) if purchase_date else None,
+                source=source,
+            ),
+            config_name=config_name or f"{manufacturer} {model} - as received",
+            sale_price=Decimal(str(sale_price)) if sale_price is not None else None,
+            ram_lines=ram_lines,
+            disk_lines=disk_lines,
+            nic=nic_line,
+            raid_card=raid_line,
+            extras=extra_lines,
+        )
+        console.print(f"[green]Received machine #{machine.id}[/green]: {machine.manufacturer} {machine.model}")
+        console.print(f"[green]Built config #{config.id}[/green]: {config.name} with {len(config.parts)} part line(s)")
 
 
 @app.command("list")

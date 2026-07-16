@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}Receive a Machine - Server Store{% endblock %}
+
+{% macro ram_row() %}
+<tr>
+  <td><input name="ram_qty" type="number" min="1" style="width:4.5rem"></td>
+  <td><input name="ram_capacity_gb" type="number" min="1" style="width:6rem" placeholder="GB"></td>
+  <td><input name="ram_speed_mhz" type="number" style="width:6rem" placeholder="MHz"></td>
+  <td>
+    <select name="ram_module_type">
+      <option value=""></option>
+      <option value="DDR3">DDR3</option>
+      <option value="DDR4">DDR4</option>
+      <option value="DDR5">DDR5</option>
+    </select>
+  </td>
+  <td>
+    <select name="ram_ecc">
+      <option value="false">No</option>
+      <option value="true">ECC</option>
+    </select>
+  </td>
+  <td><input name="ram_manufacturer" placeholder="optional"></td>
+</tr>
+{% endmacro %}
+
+{% macro disk_row() %}
+<tr>
+  <td><input name="disk_qty" type="number" min="1" style="width:4.5rem"></td>
+  <td><input name="disk_capacity_gb" type="number" min="1" style="width:6rem" placeholder="GB"></td>
+  <td>
+    <select name="disk_interface">
+      <option value=""></option>
+      <option value="SATA">SATA</option>
+      <option value="SAS">SAS</option>
+      <option value="NVMe">NVMe</option>
+    </select>
+  </td>
+  <td><input name="disk_manufacturer" placeholder="optional"></td>
+</tr>
+{% endmacro %}
+
+{% macro extra_row() %}
+<tr>
+  <td>
+    <select name="extra_category">
+      <option value="gpu">GPU</option>
+      <option value="raid_card">RAID card</option>
+      <option value="nic">NIC</option>
+      <option value="psu">PSU</option>
+      <option value="cable">Cable</option>
+      <option value="other" selected>Other / PCIe card</option>
+    </select>
+  </td>
+  <td><input name="extra_manufacturer" placeholder="manufacturer"></td>
+  <td><input name="extra_model" placeholder="model"></td>
+  <td><input name="extra_qty" type="number" min="1" value="1" style="width:4.5rem"></td>
+</tr>
+{% endmacro %}
+
+{% block content %}
+  <h1>Receive a machine</h1>
+  <p class="muted">Capture the machine plus everything it came installed with in one go - RAM, disks, NIC,
+    RAID card, and any extra PCIe cards. This builds a draft config on the machine with it all allocated,
+    ready to price and mark available. Just adding a bare chassis? Use <a href="/machines/new">Add machine</a> instead.</p>
+
+  <datalist id="manufacturer-suggestions">
+    {% for m in manufacturer_suggestions %}<option value="{{ m }}">{% endfor %}
+  </datalist>
+  <datalist id="model-suggestions">
+    {% for m in model_suggestions %}<option value="{{ m }}">{% endfor %}
+  </datalist>
+  <datalist id="source-suggestions">
+    {% for s in source_suggestions %}<option value="{{ s }}">{% endfor %}
+  </datalist>
+  <datalist id="bay-size-suggestions">
+    {% for b in bay_size_suggestions %}<option value="{{ b }}">{% endfor %}
+  </datalist>
+  <datalist id="nic-suggestions"></datalist>
+  <datalist id="raid-suggestions"></datalist>
+
+  <form class="stacked" method="post" action="/machines/receive" id="receive-form">
+    <h2>Machine</h2>
+    <label>Manufacturer <input name="manufacturer" id="manufacturer" list="manufacturer-suggestions" required></label>
+    <label>Model <input name="model" id="model" list="model-suggestions" required></label>
+    <p id="known-spec-note" class="muted" style="display:none"></p>
+
+    <label>Form factor <input name="form_factor" placeholder="2U rack"></label>
+    <label>CPU sockets <input name="cpu_sockets" id="cpu_sockets" type="number"></label>
+    <label>RAM slots <input name="ram_slots" id="ram_slots" type="number"></label>
+    <label>Drive bays <input name="drive_bays" type="number"></label>
+    <label>Bay size <input name="bay_size" list="bay-size-suggestions" placeholder='2.5", 3.5", or mixed'></label>
+    <label>PSU count <input name="psu_count" type="number" placeholder="1, 2, or 4"></label>
+    <label>PSU wattage <input name="psu_watts" type="number" placeholder="e.g. 750"></label>
+    <label>Condition <input name="condition" placeholder="refurbished"></label>
+    <label>Purchase price <input name="purchase_price" type="number" step="0.01"></label>
+    <label>Purchase date <input name="purchase_date" type="date"></label>
+    <label>Source <input name="source" list="source-suggestions" placeholder="Bulk lot auction"></label>
+
+    <h2>Config for this build</h2>
+    <label>Config name <input name="config_name" placeholder="defaults to '<manufacturer> <model> - as received'"></label>
+    <label>Sale price <input name="sale_price" type="number" step="0.01"></label>
+
+    <h2>RAM installed</h2>
+    <table>
+      <thead><tr><th>Qty</th><th>Capacity</th><th>Speed</th><th>Type</th><th>ECC</th><th>Manufacturer</th></tr></thead>
+      <tbody id="ram-rows">
+        {{ ram_row() }}
+        {{ ram_row() }}
+      </tbody>
+    </table>
+    <button type="button" onclick="addRow('ram-row-template','ram-rows')" class="secondary">+ Add RAM row</button>
+    <template id="ram-row-template">{{ ram_row() }}</template>
+
+    <h2 style="margin-top:1.5rem">Disks installed</h2>
+    <table>
+      <thead><tr><th>Qty</th><th>Capacity</th><th>Interface</th><th>Manufacturer</th></tr></thead>
+      <tbody id="disk-rows">
+        {{ disk_row() }}
+        {{ disk_row() }}
+      </tbody>
+    </table>
+    <button type="button" onclick="addRow('disk-row-template','disk-rows')" class="secondary">+ Add disk row</button>
+    <template id="disk-row-template">{{ disk_row() }}</template>
+
+    <h2 style="margin-top:1.5rem">Network card / daughter card</h2>
+    <p class="muted" id="nic-hint" style="display:none"></p>
+    <label>Manufacturer <input name="nic_manufacturer" placeholder="optional if not applicable"></label>
+    <label>Model <input name="nic_model" list="nic-suggestions"></label>
+
+    <h2 style="margin-top:1.5rem">RAID card</h2>
+    <p class="muted" id="raid-hint" style="display:none"></p>
+    <label>Manufacturer <input name="raid_manufacturer" placeholder="optional if not applicable"></label>
+    <label>Model <input name="raid_model" list="raid-suggestions"></label>
+
+    <h2 style="margin-top:1.5rem">Extras / non-standard cards</h2>
+    <table>
+      <thead><tr><th>Category</th><th>Manufacturer</th><th>Model</th><th>Qty</th></tr></thead>
+      <tbody id="extra-rows">
+        {{ extra_row() }}
+        {{ extra_row() }}
+      </tbody>
+    </table>
+    <button type="button" onclick="addRow('extra-row-template','extra-rows')" class="secondary">+ Add extra row</button>
+    <template id="extra-row-template">{{ extra_row() }}</template>
+
+    <p style="margin-top:1.5rem"><button type="submit">Receive machine</button></p>
+  </form>
+
+  <script>
+    const KNOWN_SPECS = {{ known_specs_json | safe }};
+    const KNOWN_ACCESSORIES = {{ known_accessories_json | safe }};
+
+    function addRow(templateId, tbodyId) {
+      const tpl = document.getElementById(templateId);
+      document.getElementById(tbodyId).appendChild(tpl.content.cloneNode(true));
+    }
+
+    function fillDatalist(id, options) {
+      const list = document.getElementById(id);
+      list.innerHTML = '';
+      for (const opt of options) {
+        const el = document.createElement('option');
+        el.value = opt;
+        list.appendChild(el);
+      }
+    }
+
+    function onModelChange() {
+      const manufacturer = document.getElementById('manufacturer').value.trim().toLowerCase();
+      const model = document.getElementById('model').value.trim().toLowerCase();
+      const key = manufacturer + '|||' + model;
+      const note = document.getElementById('known-spec-note');
+      const nicHint = document.getElementById('nic-hint');
+      const raidHint = document.getElementById('raid-hint');
+
+      const spec = KNOWN_SPECS[key];
+      if (spec) {
+        const cpuField = document.getElementById('cpu_sockets');
+        const ramField = document.getElementById('ram_slots');
+        if (!cpuField.value) cpuField.value = spec.cpu_sockets;
+        if (!ramField.value) ramField.value = spec.ram_slots;
+        note.textContent = 'Filled CPU sockets/RAM slots from a known spec for this model - please verify.';
+        note.style.display = 'block';
+      } else {
+        note.style.display = 'none';
+      }
+
+      const accessories = KNOWN_ACCESSORIES[key];
+      if (accessories) {
+        fillDatalist('nic-suggestions', accessories.nics || []);
+        fillDatalist('raid-suggestions', accessories.raid_cards || []);
+        nicHint.textContent = 'Commonly fitted: ' + (accessories.nics || []).join(', ') || 'no typical options on file';
+        raidHint.textContent = 'Commonly fitted: ' + (accessories.raid_cards || []).join(', ') || 'no typical options on file';
+        nicHint.style.display = accessories.nics && accessories.nics.length ? 'block' : 'none';
+        raidHint.style.display = accessories.raid_cards && accessories.raid_cards.length ? 'block' : 'none';
+      } else {
+        fillDatalist('nic-suggestions', []);
+        fillDatalist('raid-suggestions', []);
+        nicHint.style.display = 'none';
+        raidHint.style.display = 'none';
+      }
+    }
+
+    document.getElementById('manufacturer').addEventListener('change', onModelChange);
+    document.getElementById('model').addEventListener('change', onModelChange);
+  </script>
+{% endblock %}

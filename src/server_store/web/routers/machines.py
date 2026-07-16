@@ -10,14 +10,30 @@ from server_store.seed_suggestions import (
     KNOWN_BAY_SIZES,
     KNOWN_MACHINE_MANUFACTURERS,
     KNOWN_MACHINE_SOURCES,
+    KNOWN_SERVER_ACCESSORIES,
     KNOWN_SERVER_MODELS,
     KNOWN_SERVER_SPECS,
 )
 from server_store.services import machines
+from server_store.services.receiving import DiskLine, ExtraLine, RamLine, receive_machine
 from server_store.web.deps import get_db
 from server_store.web.templating import templates
 
 router = APIRouter(prefix="/machines", tags=["machines"])
+
+
+def _machine_suggestions(db: Session) -> dict:
+    manufacturers = sorted(set(KNOWN_MACHINE_MANUFACTURERS) | set(machines.distinct_manufacturers(db)))
+    models = sorted(set(m for _, m in KNOWN_SERVER_MODELS) | set(machines.distinct_models(db)))
+    sources = sorted(set(KNOWN_MACHINE_SOURCES) | set(machines.distinct_sources(db)))
+    known_specs_json = json.dumps({f"{m}|||{mo}".lower(): spec for (m, mo), spec in KNOWN_SERVER_SPECS.items()})
+    return {
+        "manufacturer_suggestions": manufacturers,
+        "model_suggestions": models,
+        "source_suggestions": sources,
+        "bay_size_suggestions": KNOWN_BAY_SIZES,
+        "known_specs_json": known_specs_json,
+    }
 
 
 @router.get("")
@@ -28,21 +44,7 @@ def list_machines(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/new")
 def new_machine_form(request: Request, db: Session = Depends(get_db)):
-    manufacturers = sorted(set(KNOWN_MACHINE_MANUFACTURERS) | set(machines.distinct_manufacturers(db)))
-    models = sorted(set(m for _, m in KNOWN_SERVER_MODELS) | set(machines.distinct_models(db)))
-    sources = sorted(set(KNOWN_MACHINE_SOURCES) | set(machines.distinct_sources(db)))
-    known_specs_json = json.dumps({f"{m}|||{mo}".lower(): spec for (m, mo), spec in KNOWN_SERVER_SPECS.items()})
-    return templates.TemplateResponse(
-        request,
-        "machines/new.html",
-        {
-            "manufacturer_suggestions": manufacturers,
-            "model_suggestions": models,
-            "source_suggestions": sources,
-            "bay_size_suggestions": KNOWN_BAY_SIZES,
-            "known_specs_json": known_specs_json,
-        },
-    )
+    return templates.TemplateResponse(request, "machines/new.html", _machine_suggestions(db))
 
 
 @router.post("/new")
@@ -86,6 +88,120 @@ def create_machine(
         source=source or None,
     )
     return RedirectResponse(f"/machines/{machine.id}", status_code=303)
+
+
+@router.get("/receive")
+def receive_machine_form(request: Request, db: Session = Depends(get_db)):
+    known_accessories_json = json.dumps(
+        {f"{m}|||{mo}".lower(): acc for (m, mo), acc in KNOWN_SERVER_ACCESSORIES.items()}
+    )
+    return templates.TemplateResponse(
+        request,
+        "machines/receive.html",
+        {**_machine_suggestions(db), "known_accessories_json": known_accessories_json},
+    )
+
+
+@router.post("/receive")
+async def receive_machine_submit(request: Request, db: Session = Depends(get_db)):
+    form = await request.form()
+
+    def zipped(*names: str) -> list[tuple[str, ...]]:
+        columns = [form.getlist(name) for name in names]
+        return list(zip(*columns))
+
+    ram_lines = []
+    for qty, capacity, speed, module_type, ecc, manufacturer in zipped(
+        "ram_qty", "ram_capacity_gb", "ram_speed_mhz", "ram_module_type", "ram_ecc", "ram_manufacturer"
+    ):
+        if not qty or not capacity:
+            continue
+        ram_lines.append(
+            RamLine(
+                quantity=int(qty),
+                capacity_gb=int(capacity),
+                speed_mhz=int(speed) if speed else None,
+                module_type=module_type or None,
+                ecc=ecc == "true",
+                manufacturer=manufacturer.strip() or "Unknown",
+            )
+        )
+
+    disk_lines = []
+    for qty, capacity, interface, manufacturer in zipped(
+        "disk_qty", "disk_capacity_gb", "disk_interface", "disk_manufacturer"
+    ):
+        if not qty or not capacity:
+            continue
+        disk_lines.append(
+            DiskLine(
+                quantity=int(qty),
+                capacity_gb=int(capacity),
+                interface=interface or None,
+                manufacturer=manufacturer.strip() or "Unknown",
+            )
+        )
+
+    extra_lines = []
+    for category, manufacturer, model, qty in zipped(
+        "extra_category", "extra_manufacturer", "extra_model", "extra_qty"
+    ):
+        if not manufacturer.strip() or not model.strip():
+            continue
+        extra_lines.append(
+            ExtraLine(category=category or "other", manufacturer=manufacturer.strip(), model=model.strip(), quantity=int(qty) if qty else 1)
+        )
+
+    nic_manufacturer = str(form.get("nic_manufacturer", "")).strip()
+    nic_model = str(form.get("nic_model", "")).strip()
+    nic_line = ExtraLine(category="nic", manufacturer=nic_manufacturer, model=nic_model) if nic_manufacturer and nic_model else None
+
+    raid_manufacturer = str(form.get("raid_manufacturer", "")).strip()
+    raid_model = str(form.get("raid_model", "")).strip()
+    raid_line = (
+        ExtraLine(category="raid_card", manufacturer=raid_manufacturer, model=raid_model)
+        if raid_manufacturer and raid_model
+        else None
+    )
+
+    def opt(name: str) -> str | None:
+        value = str(form.get(name, "")).strip()
+        return value or None
+
+    manufacturer = str(form.get("manufacturer", "")).strip()
+    model = str(form.get("model", "")).strip()
+    cpu_sockets = opt("cpu_sockets")
+    ram_slots = opt("ram_slots")
+    purchase_price = opt("purchase_price")
+    purchase_date = opt("purchase_date")
+    sale_price = opt("sale_price")
+
+    machine, config = receive_machine(
+        db,
+        machine_kwargs=dict(
+            manufacturer=manufacturer,
+            model=model,
+            form_factor=opt("form_factor"),
+            cpu_sockets=int(cpu_sockets) if cpu_sockets else None,
+            ram_slots=int(ram_slots) if ram_slots else None,
+            drive_bays=int(opt("drive_bays")) if opt("drive_bays") else None,
+            bay_size=opt("bay_size"),
+            psu_count=int(opt("psu_count")) if opt("psu_count") else None,
+            psu_watts=int(opt("psu_watts")) if opt("psu_watts") else None,
+            condition=opt("condition"),
+            purchase_price=Decimal(purchase_price) if purchase_price else None,
+            purchase_date=date.fromisoformat(purchase_date) if purchase_date else None,
+            source=opt("source"),
+        ),
+        config_name=opt("config_name") or f"{manufacturer} {model} - as received",
+        sale_price=Decimal(sale_price) if sale_price else None,
+        ram_lines=ram_lines,
+        disk_lines=disk_lines,
+        nic=nic_line,
+        raid_card=raid_line,
+        extras=extra_lines,
+    )
+    return RedirectResponse(f"/configs/{config.id}", status_code=303)
 
 
 @router.get("/{machine_id}")

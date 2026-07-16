@@ -27,11 +27,12 @@ def derive_model_label(
 ) -> str | None:
     """Build a canonical model string from structured spec fields, so the
     same spec always produces the same label regardless of how someone types it."""
-    if category == "ram" and capacity_gb and speed_mhz:
+    if category == "ram" and capacity_gb:
         bits = [f"{capacity_gb}GB"]
         if module_type:
             bits.append(module_type.upper())
-        bits.append(f"{speed_mhz}MHz")
+        if speed_mhz:
+            bits.append(f"{speed_mhz}MHz")
         if ecc:
             bits.append("ECC")
         return " ".join(bits)

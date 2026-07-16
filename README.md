@@ -6,18 +6,16 @@ parts, sold to customers on marketplaces like Bobshop).
 
 ## How it fits together
 
-1. **Add a machine** - a barebone/chassis you bought, with its spec (form
-   factor, sockets, slots, bays, etc).
-2. **Stock parts** - CPUs, RAM, disks, etc. go into a shared parts catalog
-   and inventory pool.
-3. **Build a config** - pick a machine, allocate parts out of inventory into
-   it. This is a specific sellable build (e.g. "R730 32-core/128GB").
-   Allocating a part decrements it from spare-parts stock.
-4. **Mark it available**, then **sell it** to a customer. This creates an
+1. **Receive a machine** - a barebone/chassis you bought, plus everything it
+   came installed with (RAM, disks, NIC/daughter card, RAID card, extra PCIe
+   cards) in one go. This builds a draft config on the machine with it all
+   allocated. (Or add a bare machine and stock/allocate parts separately if
+   you're building configs from spare-parts stock instead - see below.)
+2. **Mark it available**, then **sell it** to a customer. This creates an
    order, marks the config/machine sold, and auto-generates an invoice with
    a gap-free internal number (`INV-<year>-<seq>`) alongside an optional
    external reference (e.g. a Bobshop order id).
-5. **Generate the invoice PDF** and send it to the customer yourself.
+3. **Generate the invoice PDF** and send it to the customer yourself.
 
 Both the CLI and the local web app drive the same service layer
 (`src/server_store/services/`), so data created in one shows up in the
@@ -39,11 +37,22 @@ uv run alembic upgrade head
 ```bash
 uv run store --help
 
+# Receive a machine with everything it came with, in one shot:
+uv run store machine receive --manufacturer Dell --model "PowerEdge R730" \
+  --ram "8|32|2666|DDR4|ecc|Samsung" --ram "8|16|2666|DDR4|ecc|Samsung" \
+  --disk "8|600|SAS|Seagate" \
+  --nic "Dell|Broadcom 5720 QP 1GbE NDC" --raid "Dell|PERC H730" \
+  --extra "gpu|NVIDIA|Tesla P4|1" \
+  --condition refurbished --source "Bulk lot auction" --sale-price 1800
+  # --ram is repeatable: 'qty|capacity_gb|speed_mhz|module_type|ecc|manufacturer'
+  # (only qty and capacity_gb are required, rest can be left blank between pipes)
+  # cpu-sockets/ram-slots are auto-filled for known Dell/HP/Lenovo/Supermicro
+  # models (see server_store/seed_suggestions.py) - pass them explicitly to override
+
+# Or add a bare machine and build up its config manually:
 uv run store machine add --manufacturer Dell --model "PowerEdge R730" --form-factor "2U rack" \
   --drive-bays 8 --bay-size '2.5"' --psu-count 2 --psu-watts 750 --purchase-price 3500 \
   --purchase-date 2026-07-01 --source "Bulk lot auction" --condition refurbished
-  # cpu-sockets/ram-slots are auto-filled for known Dell/HP/Lenovo/Supermicro
-  # models (see server_store/seed_suggestions.py) - pass them explicitly to override
 
 uv run store part add --category cpu --manufacturer Intel --model "Xeon E5-2690 v4"
 
@@ -81,6 +90,20 @@ uv run store config ram-plan --total-gb 400 --slots 24   # mixed sizes, e.g. 1x1
 ```
 
 Same tool is available on a config's detail page in the web app.
+
+### Receiving a machine with its parts
+
+`store machine receive` / the web app's `/machines/receive` page adds the
+machine and, in one step, records everything it came installed with -
+mixed RAM sizes included (e.g. 8x32GB + 8x16GB is fine, no need for a single
+uniform size). Each RAM/disk/NIC/RAID/extra line finds-or-creates the
+catalog part, stocks it, and immediately allocates it into a new draft
+config on the machine - net effect on general spare-parts inventory is
+zero, since these parts arrived already installed rather than as loose
+stock. The web form suggests commonly-fitted RAID controllers/NICs for
+known models (`KNOWN_SERVER_ACCESSORIES` in `seed_suggestions.py`) - these
+are starting suggestions, not a fact about your specific unit, so check
+what's actually fitted.
 
 ### Known machine specs
 

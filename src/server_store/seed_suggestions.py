@@ -55,6 +55,68 @@ def known_specs(manufacturer: str, model: str) -> dict[str, int] | None:
     return normalized.get(key)
 
 
+# What a model *typically* shipped with, for the "receive a machine" quick-entry
+# suggestions (RAID controller / network daughter card options). The actual unit
+# may have something else fitted - these are starting suggestions, not facts
+# about the specific machine, so double check against what's actually installed.
+KNOWN_SERVER_ACCESSORIES: dict[tuple[str, str], dict[str, list[str]]] = {
+    ("Dell", "PowerEdge R630"): {
+        "raid_cards": ["Dell PERC H730", "Dell PERC H730P", "Dell PERC H330"],
+        "nics": ["Dell Broadcom 5720 QP 1GbE NDC", "Dell Intel X520 DP 10GbE NDC"],
+    },
+    ("Dell", "PowerEdge R730"): {
+        "raid_cards": ["Dell PERC H730", "Dell PERC H730P", "Dell PERC H330"],
+        "nics": ["Dell Broadcom 5720 QP 1GbE NDC", "Dell Intel X520 DP 10GbE NDC"],
+    },
+    ("Dell", "PowerEdge R730xd"): {
+        "raid_cards": ["Dell PERC H730", "Dell PERC H730P"],
+        "nics": ["Dell Broadcom 5720 QP 1GbE NDC", "Dell Intel X520 DP 10GbE NDC"],
+    },
+    ("Dell", "PowerEdge R640"): {
+        "raid_cards": ["Dell PERC H730P", "Dell PERC H330", "Dell PERC HBA330"],
+        "nics": ["Dell Broadcom 5720 QP 1GbE NDC", "Dell Intel X710 DP 10GbE NDC"],
+    },
+    ("Dell", "PowerEdge R740"): {
+        "raid_cards": ["Dell PERC H730P", "Dell PERC H740P", "Dell PERC HBA330"],
+        "nics": ["Dell Broadcom 5720 QP 1GbE NDC", "Dell Intel X710 DP 10GbE NDC"],
+    },
+    ("Dell", "PowerEdge R740xd"): {
+        "raid_cards": ["Dell PERC H730P", "Dell PERC H740P"],
+        "nics": ["Dell Broadcom 5720 QP 1GbE NDC", "Dell Intel X710 DP 10GbE NDC"],
+    },
+    ("HP", "ProLiant DL360 Gen9"): {
+        "raid_cards": ["HP Smart Array P440ar", "HP Smart Array P840"],
+        "nics": ["HP FlexibleLOM 331FLR 1GbE", "HP FlexibleLOM 561FLR 10GbE"],
+    },
+    ("HP", "ProLiant DL380 Gen9"): {
+        "raid_cards": ["HP Smart Array P440ar", "HP Smart Array P840"],
+        "nics": ["HP FlexibleLOM 331FLR 1GbE", "HP FlexibleLOM 561FLR 10GbE"],
+    },
+    ("HP", "ProLiant DL360 Gen10"): {
+        "raid_cards": ["HPE Smart Array P408i-a", "HPE Smart Array E208i-a"],
+        "nics": ["HPE FlexLOM 366FLR 1GbE", "HPE FlexLOM 562FLR 10GbE"],
+    },
+    ("HP", "ProLiant DL380 Gen10"): {
+        "raid_cards": ["HPE Smart Array P408i-a", "HPE Smart Array E208i-a"],
+        "nics": ["HPE FlexLOM 366FLR 1GbE", "HPE FlexLOM 562FLR 10GbE"],
+    },
+    ("Lenovo", "ThinkSystem SR630"): {
+        "raid_cards": ["Lenovo ThinkSystem RAID 530-8i", "Lenovo ThinkSystem RAID 930-8i"],
+        "nics": ["Lenovo ThinkSystem 4x1GbE OCP", "Lenovo ThinkSystem 2x10GbE OCP"],
+    },
+    ("Lenovo", "ThinkSystem SR650"): {
+        "raid_cards": ["Lenovo ThinkSystem RAID 530-8i", "Lenovo ThinkSystem RAID 930-8i"],
+        "nics": ["Lenovo ThinkSystem 4x1GbE OCP", "Lenovo ThinkSystem 2x10GbE OCP"],
+    },
+}
+
+
+def known_accessories(manufacturer: str, model: str) -> dict[str, list[str]] | None:
+    key = (manufacturer.strip().lower(), model.strip().lower())
+    normalized = {(m.lower(), mo.lower()): acc for (m, mo), acc in KNOWN_SERVER_ACCESSORIES.items()}
+    return normalized.get(key)
+
+
 KNOWN_MACHINE_MANUFACTURERS: list[str] = ["Dell", "HP", "HPE", "Lenovo", "Supermicro", "Cisco", "IBM"]
 
 KNOWN_MACHINE_SOURCES: list[str] = [
