@@ -107,13 +107,39 @@ what's actually fitted.
 
 ### Known machine specs
 
-CPU socket count and RAM slot count are fixed by the chassis, so for common
-models (`server_store/seed_suggestions.py:KNOWN_SERVER_SPECS`) they're
-filled in automatically - on the CLI when you omit `--cpu-sockets`/
-`--ram-slots`, and in the web form live as you type the manufacturer/model
-(plain JS, no build step). Drive bay size (2.5"/3.5"/mixed) and PSU vary per
+CPU socket count, RAM slot count, and RAM generation (DDR3/DDR4) are fixed
+by the chassis, so for common models - DDR3-era included (Dell 12th gen
+R620/R720/R820, HP Gen8 DL360p/DL380p/ML350p) as well as DDR4-era
+(`server_store/seed_suggestions.py:KNOWN_SERVER_SPECS`) - they're filled in
+automatically: on the CLI when you omit `--cpu-sockets`/`--ram-slots`, and
+in the web form live as you type the manufacturer/model (plain JS, no build
+step) - including defaulting every RAM row's DDR type to match. Drive bay
+size (2.5"/3.5"/mixed) and PSU vary per
 physical unit even within the same model, so those stay manual - PSU is
 entered as count x wattage (e.g. `2 x 750W`) rather than free text.
+
+### RAM/disk conventions
+
+Server RAM is assumed RDIMM + ECC by default (`store part add --category
+ram` and every RAM row in the web forms) - override with `--no-ecc` /
+`--module-form UDIMM` (CLI) or the dropdowns (web) if that's genuinely not
+what's fitted. Manufacturer and capacity fields autocomplete from a
+category-scoped list (RAM: Samsung/SK Hynix/Micron/Kingston/Crucial; disk:
+Seagate/WD/Toshiba/HGST/Samsung/Intel/Micron/Kingston; capacities cover the
+common enterprise HDD/SSD sizes) - see `KNOWN_RAM_MANUFACTURERS` /
+`KNOWN_DISK_MANUFACTURERS` / `KNOWN_*_CAPACITIES_GB` in `seed_suggestions.py`.
+Disk interface is SATA / SAS / "NVMe U.2" / "NVMe PCIe" - the U.2 vs PCIe
+add-in-card distinction matters for whether it needs a backplane bay or a
+free PCIe slot.
+
+### Source / seller
+
+The machine "Source" field is a dropdown of sellers you've bought from
+before, seeded with generic categories (bulk lot auction, trade-in, etc.)
+and growing from whatever you've typed previously. Picking "+ Add new
+business..." reveals a text field to name a new seller - no separate
+seller record to manage, it's still just the free-text `source` column
+under the hood.
 
 ### Avoiding duplicate/near-duplicate parts
 

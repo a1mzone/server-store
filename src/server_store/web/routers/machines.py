@@ -8,8 +8,12 @@ from sqlalchemy.orm import Session
 
 from server_store.seed_suggestions import (
     KNOWN_BAY_SIZES,
+    KNOWN_DISK_CAPACITIES_GB,
+    KNOWN_DISK_MANUFACTURERS,
     KNOWN_MACHINE_MANUFACTURERS,
     KNOWN_MACHINE_SOURCES,
+    KNOWN_RAM_CAPACITIES_GB,
+    KNOWN_RAM_MANUFACTURERS,
     KNOWN_SERVER_ACCESSORIES,
     KNOWN_SERVER_MODELS,
     KNOWN_SERVER_SPECS,
@@ -33,6 +37,10 @@ def _machine_suggestions(db: Session) -> dict:
         "source_suggestions": sources,
         "bay_size_suggestions": KNOWN_BAY_SIZES,
         "known_specs_json": known_specs_json,
+        "ram_manufacturer_suggestions": sorted(set(KNOWN_RAM_MANUFACTURERS)),
+        "disk_manufacturer_suggestions": sorted(set(KNOWN_DISK_MANUFACTURERS)),
+        "ram_capacity_suggestions": KNOWN_RAM_CAPACITIES_GB,
+        "disk_capacity_suggestions": KNOWN_DISK_CAPACITIES_GB,
     }
 
 
@@ -111,8 +119,8 @@ async def receive_machine_submit(request: Request, db: Session = Depends(get_db)
         return list(zip(*columns))
 
     ram_lines = []
-    for qty, capacity, speed, module_type, ecc, manufacturer in zipped(
-        "ram_qty", "ram_capacity_gb", "ram_speed_mhz", "ram_module_type", "ram_ecc", "ram_manufacturer"
+    for qty, capacity, speed, module_type, module_form, ecc, manufacturer in zipped(
+        "ram_qty", "ram_capacity_gb", "ram_speed_mhz", "ram_module_type", "ram_module_form", "ram_ecc", "ram_manufacturer"
     ):
         if not qty or not capacity:
             continue
@@ -122,6 +130,7 @@ async def receive_machine_submit(request: Request, db: Session = Depends(get_db)
                 capacity_gb=int(capacity),
                 speed_mhz=int(speed) if speed else None,
                 module_type=module_type or None,
+                module_form=module_form or "RDIMM",
                 ecc=ecc == "true",
                 manufacturer=manufacturer.strip() or "Unknown",
             )

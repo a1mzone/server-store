@@ -20,6 +20,7 @@ def derive_model_label(
     capacity_gb: int | None = None,
     speed_mhz: int | None = None,
     module_type: str | None = None,
+    module_form: str | None = None,
     ecc: bool | None = None,
     interface: str | None = None,
     cores: int | None = None,
@@ -31,6 +32,8 @@ def derive_model_label(
         bits = [f"{capacity_gb}GB"]
         if module_type:
             bits.append(module_type.upper())
+        if module_form:
+            bits.append(module_form.upper())
         if speed_mhz:
             bits.append(f"{speed_mhz}MHz")
         if ecc:
@@ -40,7 +43,7 @@ def derive_model_label(
     if category == "disk" and capacity_gb:
         bits = [f"{capacity_gb}GB"]
         if interface:
-            bits.append(interface.upper())
+            bits.append(interface)
         return " ".join(bits)
 
     return None
@@ -92,6 +95,7 @@ def get_or_create_part(
     capacity_gb: int | None = None,
     speed_mhz: int | None = None,
     module_type: str | None = None,
+    module_form: str | None = None,
     ecc: bool | None = None,
     interface: str | None = None,
     cores: int | None = None,
@@ -106,6 +110,7 @@ def get_or_create_part(
             capacity_gb=capacity_gb,
             speed_mhz=speed_mhz,
             module_type=module_type,
+            module_form=module_form,
             ecc=ecc,
             interface=interface,
             cores=cores,
@@ -129,8 +134,9 @@ def get_or_create_part(
         capacity_gb=capacity_gb,
         speed_mhz=speed_mhz,
         module_type=module_type.upper() if module_type else None,
+        module_form=module_form.upper() if module_form else None,
         ecc=ecc,
-        interface=interface.upper() if interface else None,
+        interface=interface or None,
         cores=cores,
         threads=threads,
     )

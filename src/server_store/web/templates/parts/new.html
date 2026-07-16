@@ -23,31 +23,66 @@
   </div>
   {% endif %}
 
-  <datalist id="manufacturer-suggestions">
+  <datalist id="manufacturer-suggestions-general">
     {% for m in manufacturer_suggestions %}<option value="{{ m }}">{% endfor %}
+  </datalist>
+  <datalist id="manufacturer-suggestions-ram">
+    {% for m in ram_manufacturer_suggestions %}<option value="{{ m }}">{% endfor %}
+  </datalist>
+  <datalist id="manufacturer-suggestions-disk">
+    {% for m in disk_manufacturer_suggestions %}<option value="{{ m }}">{% endfor %}
   </datalist>
   <datalist id="model-suggestions">
     {% for m in model_suggestions %}<option value="{{ m }}">{% endfor %}
   </datalist>
+  <datalist id="capacity-suggestions-ram">
+    {% for c in ram_capacity_suggestions %}<option value="{{ c }}">{% endfor %}
+  </datalist>
+  <datalist id="capacity-suggestions-disk">
+    {% for c in disk_capacity_suggestions %}<option value="{{ c }}">{% endfor %}
+  </datalist>
 
-  <form class="stacked" method="post" action="/parts/new">
+  <form class="stacked" method="post" action="/parts/new" id="part-form">
     <label>Category
-      <select name="category" required>
+      <select name="category" id="category" required>
         {% for value, label in [("cpu","CPU"), ("ram","RAM"), ("disk","Disk"), ("psu","PSU"), ("nic","NIC"), ("gpu","GPU"), ("raid_card","RAID card"), ("cable","Cable"), ("other","Other")] %}
         <option value="{{ value }}" {% if form and form.category == value %}selected{% endif %}>{{ label }}</option>
         {% endfor %}
       </select>
     </label>
-    <label>Manufacturer <input name="manufacturer" list="manufacturer-suggestions" required value="{{ form.manufacturer if form else '' }}"></label>
+    <label>Manufacturer <input name="manufacturer" id="manufacturer" list="manufacturer-suggestions-general" required value="{{ form.manufacturer if form else '' }}"></label>
     <label>Model <input name="model" list="model-suggestions" placeholder="leave blank to auto-generate from spec fields below (ram/disk)" value="{{ form.model if form else '' }}"></label>
 
     <fieldset style="border:1px solid var(--border); border-radius:6px; margin-bottom:0.9rem; padding:0.8rem 1rem">
       <legend>Structured spec (ram / disk / cpu)</legend>
-      <label>Capacity (GB) <input name="capacity_gb" type="number" placeholder="ram, disk" value="{{ form.capacity_gb if form else '' }}"></label>
+      <label>Capacity (GB) <input name="capacity_gb" id="capacity_gb" type="number" list="capacity-suggestions-ram" placeholder="ram, disk" value="{{ form.capacity_gb if form else '' }}"></label>
       <label>Speed (MHz) <input name="speed_mhz" type="number" placeholder="ram" value="{{ form.speed_mhz if form else '' }}"></label>
-      <label>Module type <input name="module_type" placeholder="ram: DDR3 / DDR4 / DDR5" value="{{ form.module_type if form else '' }}"></label>
-      <label><input name="ecc" type="checkbox" value="true" style="display:inline;width:auto" {% if form and form.ecc %}checked{% endif %}> ECC (ram)</label>
-      <label>Interface <input name="interface" placeholder="disk: SATA / SAS / NVMe" value="{{ form.interface if form else '' }}"></label>
+      <label>Module type
+        <select name="module_type" id="module_type">
+          <option value="">-</option>
+          <option value="DDR3">DDR3</option>
+          <option value="DDR4">DDR4</option>
+          <option value="DDR5">DDR5</option>
+        </select>
+      </label>
+      <label>Module form
+        <select name="module_form" id="module_form">
+          <option value="">-</option>
+          <option value="RDIMM">RDIMM</option>
+          <option value="UDIMM">UDIMM</option>
+          <option value="LRDIMM">LRDIMM</option>
+        </select>
+      </label>
+      <label><input name="ecc" id="ecc" type="checkbox" value="true" style="display:inline;width:auto" {% if form and form.ecc %}checked{% endif %}> ECC (ram - assumed for servers)</label>
+      <label>Interface
+        <select name="interface" id="interface">
+          <option value="">-</option>
+          <option value="SATA">SATA</option>
+          <option value="SAS">SAS</option>
+          <option value="NVMe U.2">NVMe U.2</option>
+          <option value="NVMe PCIe">NVMe PCIe</option>
+        </select>
+      </label>
       <label>Cores <input name="cores" type="number" placeholder="cpu" value="{{ form.cores if form else '' }}"></label>
       <label>Threads <input name="threads" type="number" placeholder="cpu" value="{{ form.threads if form else '' }}"></label>
     </fieldset>
@@ -60,4 +95,26 @@
 
     <button type="submit">Add part</button>
   </form>
+
+  <script>
+    function onCategoryChange() {
+      const category = document.getElementById('category').value;
+      const manufacturer = document.getElementById('manufacturer');
+      const capacity = document.getElementById('capacity_gb');
+
+      if (category === 'ram') {
+        manufacturer.setAttribute('list', 'manufacturer-suggestions-ram');
+        capacity.setAttribute('list', 'capacity-suggestions-ram');
+        document.getElementById('module_form').value = 'RDIMM';
+        document.getElementById('ecc').checked = true;
+      } else if (category === 'disk') {
+        manufacturer.setAttribute('list', 'manufacturer-suggestions-disk');
+        capacity.setAttribute('list', 'capacity-suggestions-disk');
+      } else {
+        manufacturer.setAttribute('list', 'manufacturer-suggestions-general');
+      }
+    }
+    document.getElementById('category').addEventListener('change', onCategoryChange);
+    onCategoryChange();
+  </script>
 {% endblock %}

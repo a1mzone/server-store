@@ -2,7 +2,17 @@
 manufacturers/models/sources actually used get merged in from the database
 too, so the suggestions grow with real data over time."""
 
+from server_store.services.ram_planner import STANDARD_MODULE_SIZES_GB
+
 KNOWN_SERVER_MODELS: list[tuple[str, str]] = [
+    # DDR3-era
+    ("Dell", "PowerEdge R620"),
+    ("Dell", "PowerEdge R720"),
+    ("Dell", "PowerEdge R820"),
+    ("HP", "ProLiant DL360p Gen8"),
+    ("HP", "ProLiant DL380p Gen8"),
+    ("HP", "ProLiant ML350p Gen8"),
+    # DDR4-era
     ("Dell", "PowerEdge R430"),
     ("Dell", "PowerEdge R530"),
     ("Dell", "PowerEdge R630"),
@@ -24,32 +34,42 @@ KNOWN_SERVER_MODELS: list[tuple[str, str]] = [
     ("Supermicro", "SuperServer 6029P-WTR"),
 ]
 
-# CPU socket count and RAM slot count are fixed by the chassis design, so a
-# known (manufacturer, model) can safely pre-fill them in the web form.
-# These are the commonly documented specs for stock configurations - double
-# check against the exact variant you have before trusting an auto-fill,
-# and treat this table as something to extend as you add machines.
-KNOWN_SERVER_SPECS: dict[tuple[str, str], dict[str, int]] = {
-    ("Dell", "PowerEdge R630"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("Dell", "PowerEdge R730"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("Dell", "PowerEdge R730xd"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("Dell", "PowerEdge R640"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("Dell", "PowerEdge R740"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("Dell", "PowerEdge R740xd"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("HP", "ProLiant DL360 Gen9"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("HP", "ProLiant DL360 Gen10"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("HP", "ProLiant DL380 Gen9"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("HP", "ProLiant DL380 Gen10"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("HP", "ProLiant DL560 Gen9"): {"cpu_sockets": 4, "ram_slots": 48},
-    ("HP", "ProLiant DL560 Gen10"): {"cpu_sockets": 4, "ram_slots": 48},
-    ("HP", "ProLiant ML350 Gen9"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("HP", "ProLiant ML350 Gen10"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("Lenovo", "ThinkSystem SR630"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("Lenovo", "ThinkSystem SR650"): {"cpu_sockets": 2, "ram_slots": 24},
-    ("Supermicro", "SuperServer 6029P-WTR"): {"cpu_sockets": 2, "ram_slots": 16},
+# CPU socket count, RAM slot count, and RAM generation are fixed by the
+# chassis design, so a known (manufacturer, model) can safely pre-fill them
+# in the web form. These are the commonly documented specs for stock
+# configurations - double check against the exact variant you have before
+# trusting an auto-fill, and treat this table as something to extend as you
+# add machines.
+KNOWN_SERVER_SPECS: dict[tuple[str, str], dict[str, int | str]] = {
+    # DDR3-era
+    ("Dell", "PowerEdge R620"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR3"},
+    ("Dell", "PowerEdge R720"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR3"},
+    ("Dell", "PowerEdge R820"): {"cpu_sockets": 4, "ram_slots": 48, "ram_type": "DDR3"},
+    ("HP", "ProLiant DL360p Gen8"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR3"},
+    ("HP", "ProLiant DL380p Gen8"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR3"},
+    ("HP", "ProLiant ML350p Gen8"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR3"},
+    # DDR4-era
+    ("Dell", "PowerEdge R630"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("Dell", "PowerEdge R730"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("Dell", "PowerEdge R730xd"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("Dell", "PowerEdge R640"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("Dell", "PowerEdge R740"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("Dell", "PowerEdge R740xd"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("HP", "ProLiant DL360 Gen9"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("HP", "ProLiant DL360 Gen10"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("HP", "ProLiant DL380 Gen9"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("HP", "ProLiant DL380 Gen10"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("HP", "ProLiant DL560 Gen9"): {"cpu_sockets": 4, "ram_slots": 48, "ram_type": "DDR4"},
+    ("HP", "ProLiant DL560 Gen10"): {"cpu_sockets": 4, "ram_slots": 48, "ram_type": "DDR4"},
+    ("HP", "ProLiant ML350 Gen9"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("HP", "ProLiant ML350 Gen10"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("Lenovo", "ThinkSystem SR630"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("Lenovo", "ThinkSystem SR650"): {"cpu_sockets": 2, "ram_slots": 24, "ram_type": "DDR4"},
+    ("Supermicro", "SuperServer 6029P-WTR"): {"cpu_sockets": 2, "ram_slots": 16, "ram_type": "DDR4"},
 }
 
-def known_specs(manufacturer: str, model: str) -> dict[str, int] | None:
+
+def known_specs(manufacturer: str, model: str) -> dict[str, int | str] | None:
     key = (manufacturer.strip().lower(), model.strip().lower())
     normalized = {(m.lower(), mo.lower()): spec for (m, mo), spec in KNOWN_SERVER_SPECS.items()}
     return normalized.get(key)
@@ -60,6 +80,30 @@ def known_specs(manufacturer: str, model: str) -> dict[str, int] | None:
 # may have something else fitted - these are starting suggestions, not facts
 # about the specific machine, so double check against what's actually installed.
 KNOWN_SERVER_ACCESSORIES: dict[tuple[str, str], dict[str, list[str]]] = {
+    ("Dell", "PowerEdge R620"): {
+        "raid_cards": ["Dell PERC H710", "Dell PERC H710P", "Dell PERC H310"],
+        "nics": ["Dell Broadcom 5720 QP 1GbE NDC", "Dell Intel X520 DP 10GbE NDC"],
+    },
+    ("Dell", "PowerEdge R720"): {
+        "raid_cards": ["Dell PERC H710", "Dell PERC H710P", "Dell PERC H310"],
+        "nics": ["Dell Broadcom 5720 QP 1GbE NDC", "Dell Intel X520 DP 10GbE NDC"],
+    },
+    ("Dell", "PowerEdge R820"): {
+        "raid_cards": ["Dell PERC H710P", "Dell PERC H710"],
+        "nics": ["Dell Broadcom 5720 QP 1GbE NDC", "Dell Intel X520 DP 10GbE NDC"],
+    },
+    ("HP", "ProLiant DL360p Gen8"): {
+        "raid_cards": ["HP Smart Array P420i", "HP Smart Array P822"],
+        "nics": ["HP FlexibleLOM 331FLR 1GbE", "HP FlexibleLOM 560FLR 10GbE"],
+    },
+    ("HP", "ProLiant DL380p Gen8"): {
+        "raid_cards": ["HP Smart Array P420i", "HP Smart Array P822"],
+        "nics": ["HP FlexibleLOM 331FLR 1GbE", "HP FlexibleLOM 560FLR 10GbE"],
+    },
+    ("HP", "ProLiant ML350p Gen8"): {
+        "raid_cards": ["HP Smart Array P420i", "HP Smart Array P822"],
+        "nics": ["HP FlexibleLOM 331FLR 1GbE", "HP FlexibleLOM 560FLR 10GbE"],
+    },
     ("Dell", "PowerEdge R630"): {
         "raid_cards": ["Dell PERC H730", "Dell PERC H730P", "Dell PERC H330"],
         "nics": ["Dell Broadcom 5720 QP 1GbE NDC", "Dell Intel X520 DP 10GbE NDC"],
@@ -130,6 +174,28 @@ KNOWN_MACHINE_SOURCES: list[str] = [
 ]
 
 KNOWN_BAY_SIZES: list[str] = ['2.5"', '3.5"', "mixed"]
+
+KNOWN_RAM_MANUFACTURERS: list[str] = ["Samsung", "SK Hynix", "Micron", "Kingston", "Crucial"]
+
+KNOWN_DISK_MANUFACTURERS: list[str] = [
+    "Seagate",
+    "Western Digital",
+    "Toshiba",
+    "HGST",
+    "Samsung",
+    "Intel",
+    "Micron",
+    "Kingston",
+]
+
+# Server-relevant HDD and SSD/NVMe capacities. Not exhaustive - just common
+# enough that a datalist saves re-typing the same handful of numbers.
+KNOWN_DISK_CAPACITIES_GB: list[int] = [
+    146, 200, 300, 400, 450, 480, 512, 600, 800, 900, 960, 1200, 1600, 1920,
+    2000, 3200, 3840, 4000, 6000, 7680, 8000,
+]
+
+KNOWN_RAM_CAPACITIES_GB: list[int] = STANDARD_MODULE_SIZES_GB
 
 KNOWN_PART_MANUFACTURERS: list[str] = [
     "Intel",

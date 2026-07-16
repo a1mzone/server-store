@@ -2,7 +2,13 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
-from server_store.seed_suggestions import KNOWN_PART_MANUFACTURERS
+from server_store.seed_suggestions import (
+    KNOWN_DISK_CAPACITIES_GB,
+    KNOWN_DISK_MANUFACTURERS,
+    KNOWN_PART_MANUFACTURERS,
+    KNOWN_RAM_CAPACITIES_GB,
+    KNOWN_RAM_MANUFACTURERS,
+)
 from server_store.services import parts
 from server_store.web.deps import get_db
 from server_store.web.templating import templates
@@ -13,7 +19,14 @@ router = APIRouter(prefix="/parts", tags=["parts"])
 def _suggestions(db: Session) -> dict:
     manufacturers = sorted(set(KNOWN_PART_MANUFACTURERS) | set(parts.distinct_manufacturers(db)))
     models = sorted(set(parts.distinct_models(db)))
-    return {"manufacturer_suggestions": manufacturers, "model_suggestions": models}
+    return {
+        "manufacturer_suggestions": manufacturers,
+        "model_suggestions": models,
+        "ram_manufacturer_suggestions": sorted(set(KNOWN_RAM_MANUFACTURERS)),
+        "disk_manufacturer_suggestions": sorted(set(KNOWN_DISK_MANUFACTURERS)),
+        "ram_capacity_suggestions": KNOWN_RAM_CAPACITIES_GB,
+        "disk_capacity_suggestions": KNOWN_DISK_CAPACITIES_GB,
+    }
 
 
 @router.get("")
@@ -42,6 +55,7 @@ def create_part(
     capacity_gb: str = Form(""),
     speed_mhz: str = Form(""),
     module_type: str = Form(""),
+    module_form: str = Form(""),
     ecc: bool = Form(False),
     interface: str = Form(""),
     cores: str = Form(""),
@@ -55,11 +69,17 @@ def create_part(
     cores_i = int(cores) if cores else None
     threads_i = int(threads) if threads else None
 
+    # Server RAM is assumed RDIMM/ECC; the web form pre-checks/pre-selects
+    # these for category=ram via JS, so a submitted "false"/blank here for
+    # ram would be an explicit user choice, not just an unset default.
+    module_form_value = module_form or ("RDIMM" if category == "ram" else None)
+
     resolved_model = model.strip() or parts.derive_model_label(
         category,
         capacity_gb=capacity_gb_i,
         speed_mhz=speed_mhz_i,
         module_type=module_type or None,
+        module_form=module_form_value,
         ecc=ecc,
         interface=interface or None,
         cores=cores_i,
@@ -73,6 +93,7 @@ def create_part(
         "capacity_gb": capacity_gb,
         "speed_mhz": speed_mhz,
         "module_type": module_type,
+        "module_form": module_form,
         "ecc": ecc,
         "interface": interface,
         "cores": cores,
@@ -116,6 +137,7 @@ def create_part(
         capacity_gb=capacity_gb_i,
         speed_mhz=speed_mhz_i,
         module_type=module_type or None,
+        module_form=module_form_value,
         ecc=ecc,
         interface=interface or None,
         cores=cores_i,

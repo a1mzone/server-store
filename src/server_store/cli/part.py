@@ -28,8 +28,13 @@ def add(
     capacity_gb: Annotated[int | None, typer.Option(help="ram/disk: capacity in GB, e.g. 32")] = None,
     speed_mhz: Annotated[int | None, typer.Option(help="ram: speed in MHz, e.g. 2666")] = None,
     module_type: Annotated[str | None, typer.Option(help="ram: DDR3, DDR4, DDR5")] = None,
-    ecc: Annotated[bool, typer.Option(help="ram: is this ECC memory")] = False,
-    interface: Annotated[str | None, typer.Option(help="disk: SATA, SAS, NVMe")] = None,
+    module_form: Annotated[
+        str | None, typer.Option(help="ram: RDIMM, UDIMM, LRDIMM (defaults to RDIMM for ram)")
+    ] = None,
+    ecc: Annotated[
+        bool | None, typer.Option("--ecc/--no-ecc", help="ram: ECC memory (defaults to ECC for ram)")
+    ] = None,
+    interface: Annotated[str | None, typer.Option(help='disk: SATA, SAS, "NVMe U.2", "NVMe PCIe"')] = None,
     cores: Annotated[int | None, typer.Option(help="cpu: core count")] = None,
     threads: Annotated[int | None, typer.Option(help="cpu: thread count")] = None,
     spec_notes: Annotated[str | None, typer.Option()] = None,
@@ -42,13 +47,21 @@ def add(
     For ram/disk, prefer the structured options (--capacity-gb, --speed-mhz, ...)
     over typing --model by hand: the label is generated consistently so
     "32GB DDR4 2666" and "32gb ddr4-2666" can't become two different parts.
+    Server RAM is assumed RDIMM/ECC unless you pass --module-form/--no-ecc.
     """
+    if category == "ram":
+        if module_form is None:
+            module_form = "RDIMM"
+        if ecc is None:
+            ecc = True
+
     with session_scope() as session:
         resolved_model = model or parts.derive_model_label(
             category,
             capacity_gb=capacity_gb,
             speed_mhz=speed_mhz,
             module_type=module_type,
+            module_form=module_form,
             ecc=ecc,
             interface=interface,
             cores=cores,
@@ -88,6 +101,7 @@ def add(
             capacity_gb=capacity_gb,
             speed_mhz=speed_mhz,
             module_type=module_type,
+            module_form=module_form,
             ecc=ecc,
             interface=interface,
             cores=cores,

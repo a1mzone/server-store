@@ -13,7 +13,8 @@ class RamLine:
     capacity_gb: int
     speed_mhz: int | None = None
     module_type: str | None = None
-    ecc: bool = False
+    module_form: str = "RDIMM"
+    ecc: bool = True
     manufacturer: str = "Unknown"
 
 
@@ -73,6 +74,7 @@ def receive_machine(
             capacity_gb=line.capacity_gb,
             speed_mhz=line.speed_mhz,
             module_type=line.module_type,
+            module_form=line.module_form,
             ecc=line.ecc,
         )
 

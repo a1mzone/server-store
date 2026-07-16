@@ -70,19 +70,24 @@ def add(
         console.print(f"[green]Added machine #{machine.id}[/green]: {machine.manufacturer} {machine.model}")
 
 
-def _parse_ram(raw: str) -> RamLine:
+def _parse_ram(raw: str, *, default_module_type: str | None = None) -> RamLine:
     parts = [p.strip() for p in raw.split("|")]
     if len(parts) < 2:
-        raise typer.BadParameter(f"--ram '{raw}': expected 'qty|capacity_gb|speed_mhz|module_type|ecc|manufacturer'")
-    parts += [""] * (6 - len(parts))
-    qty, capacity, speed, module_type, ecc, manufacturer = parts
+        raise typer.BadParameter(
+            f"--ram '{raw}': expected 'qty|capacity_gb|speed_mhz|module_type|module_form|ecc|manufacturer'"
+        )
+    parts += [""] * (7 - len(parts))
+    qty, capacity, speed, module_type, module_form, ecc, manufacturer = parts
+    # Servers are assumed RDIMM/ECC; only an explicit negative opts out.
+    ecc_bool = ecc.strip().lower() not in ("no", "false", "0", "non-ecc")
     try:
         return RamLine(
             quantity=int(qty),
             capacity_gb=int(capacity),
             speed_mhz=int(speed) if speed else None,
-            module_type=module_type or None,
-            ecc=ecc.strip().lower() in ("ecc", "true", "1", "yes"),
+            module_type=module_type or default_module_type,
+            module_form=module_form or "RDIMM",
+            ecc=ecc_bool,
             manufacturer=manufacturer or "Unknown",
         )
     except ValueError as exc:
@@ -129,7 +134,12 @@ def receive(
     config_name: Annotated[str | None, typer.Option(help="Defaults to '<manufacturer> <model> - as received'")] = None,
     sale_price: Annotated[float | None, typer.Option()] = None,
     ram: Annotated[
-        list[str], typer.Option(help="Repeatable. 'qty|capacity_gb|speed_mhz|module_type|ecc|manufacturer'")
+        list[str],
+        typer.Option(
+            help="Repeatable. 'qty|capacity_gb|speed_mhz|module_type|module_form|ecc|manufacturer' "
+            "(module_type defaults to the known DDR generation for this model; module_form defaults "
+            "to RDIMM; ecc defaults to true - servers are assumed RDIMM/ECC)"
+        ),
     ] = [],
     disk: Annotated[list[str], typer.Option(help="Repeatable. 'qty|capacity_gb|interface|manufacturer'")] = [],
     nic: Annotated[str | None, typer.Option(help="'manufacturer|model'")] = None,
@@ -145,10 +155,10 @@ def receive(
     NIC/daughter card, a RAID card, and any other non-standard cards - in one
     shot. Builds a draft config on the machine with it all allocated.
 
-    Example:
+    Example (module_form/ecc omitted below since RDIMM/ECC is the default for ram):
 
       store machine receive --manufacturer Dell --model "PowerEdge R730" \\
-        --ram "8|32|2666|DDR4|ecc|Samsung" --ram "8|16|2666|DDR4|ecc|Samsung" \\
+        --ram "8|32|2666||||Samsung" --ram "8|16|2666||||Samsung" \\
         --disk "8|600|SAS|Seagate" \\
         --nic "Dell|Broadcom 5720 QP 1GbE NDC" --raid "Dell|PERC H730" \\
         --extra "gpu|NVIDIA|Tesla P4|1"
@@ -156,11 +166,12 @@ def receive(
     spec = known_specs(manufacturer, model)
     cpu_sockets = spec.get("cpu_sockets") if spec else None
     ram_slots = spec.get("ram_slots") if spec else None
+    ram_type = spec.get("ram_type") if spec else None
     if spec:
         console.print(f"[dim]Using known spec for {manufacturer} {model}: {spec}[/dim]")
 
     try:
-        ram_lines = [_parse_ram(r) for r in ram]
+        ram_lines = [_parse_ram(r, default_module_type=ram_type) for r in ram]
         disk_lines = [_parse_disk(d) for d in disk]
         nic_line = _parse_extra(nic, category="nic") if nic else None
         raid_line = _parse_extra(raid, category="raid_card") if raid else None

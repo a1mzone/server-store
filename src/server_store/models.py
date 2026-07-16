@@ -103,14 +103,15 @@ class Part(Base):
     spec_notes: Mapped[str | None] = mapped_column(Text)
 
     # Structured spec fields, populated where the category calls for them.
-    # ram: capacity_gb, speed_mhz, module_type, ecc
+    # ram: capacity_gb, speed_mhz, module_type, module_form, ecc
     # disk: capacity_gb, interface
     # cpu: cores, threads
     capacity_gb: Mapped[int | None] = mapped_column()
     speed_mhz: Mapped[int | None] = mapped_column()
     module_type: Mapped[str | None] = mapped_column(String(20))  # DDR3, DDR4, DDR5
+    module_form: Mapped[str | None] = mapped_column(String(20))  # RDIMM, UDIMM, LRDIMM
     ecc: Mapped[bool | None] = mapped_column()
-    interface: Mapped[str | None] = mapped_column(String(20))  # SATA, SAS, NVMe
+    interface: Mapped[str | None] = mapped_column(String(20))  # SATA, SAS, NVMe U.2, NVMe PCIe
     cores: Mapped[int | None] = mapped_column()
     threads: Mapped[int | None] = mapped_column()
 

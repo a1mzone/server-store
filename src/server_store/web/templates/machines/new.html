@@ -8,9 +8,6 @@
   <datalist id="model-suggestions">
     {% for m in model_suggestions %}<option value="{{ m }}">{% endfor %}
   </datalist>
-  <datalist id="source-suggestions">
-    {% for s in source_suggestions %}<option value="{{ s }}">{% endfor %}
-  </datalist>
   <datalist id="bay-size-suggestions">
     {% for b in bay_size_suggestions %}<option value="{{ b }}">{% endfor %}
   </datalist>
@@ -34,7 +31,14 @@
     <label>Condition <input name="condition" placeholder="refurbished"></label>
     <label>Purchase price <input name="purchase_price" type="number" step="0.01"></label>
     <label>Purchase date <input name="purchase_date" type="date"></label>
-    <label>Source <input name="source" list="source-suggestions" placeholder="Bulk lot auction"></label>
+    <label>Source (seller)
+      <select id="source_select" name="source">
+        <option value="">-- none --</option>
+        {% for s in source_suggestions %}<option value="{{ s }}">{{ s }}</option>{% endfor %}
+        <option value="__new__">+ Add new business...</option>
+      </select>
+    </label>
+    <label id="source-new-label" style="display:none">New business name <input id="source_new" placeholder="Business name"></label>
     <label>Spec notes <textarea name="spec_notes" rows="3"></textarea></label>
     <button type="submit">Add machine</button>
   </form>
@@ -65,5 +69,21 @@
 
     document.getElementById('manufacturer').addEventListener('change', applyKnownSpec);
     document.getElementById('model').addEventListener('change', applyKnownSpec);
+
+    function onSourceChange() {
+      const select = document.getElementById('source_select');
+      const newLabel = document.getElementById('source-new-label');
+      const newInput = document.getElementById('source_new');
+      if (select.value === '__new__') {
+        select.removeAttribute('name');
+        newInput.setAttribute('name', 'source');
+        newLabel.style.display = 'block';
+      } else {
+        select.setAttribute('name', 'source');
+        newInput.removeAttribute('name');
+        newLabel.style.display = 'none';
+      }
+    }
+    document.getElementById('source_select').addEventListener('change', onSourceChange);
   </script>
 {% endblock %}
