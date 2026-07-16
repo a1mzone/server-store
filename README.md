@@ -39,9 +39,11 @@ uv run alembic upgrade head
 ```bash
 uv run store --help
 
-uv run store machine add --manufacturer Dell --model R730 --form-factor "2U rack" \
-  --cpu-sockets 2 --ram-slots 24 --drive-bays 8 --purchase-price 3500 \
+uv run store machine add --manufacturer Dell --model "PowerEdge R730" --form-factor "2U rack" \
+  --drive-bays 8 --bay-size '2.5"' --psu-count 2 --psu-watts 750 --purchase-price 3500 \
   --purchase-date 2026-07-01 --source "Bulk lot auction" --condition refurbished
+  # cpu-sockets/ram-slots are auto-filled for known Dell/HP/Lenovo/Supermicro
+  # models (see server_store/seed_suggestions.py) - pass them explicitly to override
 
 uv run store part add --category cpu --manufacturer Intel --model "Xeon E5-2690 v4"
 
@@ -79,6 +81,16 @@ uv run store config ram-plan --total-gb 400 --slots 24   # mixed sizes, e.g. 1x1
 ```
 
 Same tool is available on a config's detail page in the web app.
+
+### Known machine specs
+
+CPU socket count and RAM slot count are fixed by the chassis, so for common
+models (`server_store/seed_suggestions.py:KNOWN_SERVER_SPECS`) they're
+filled in automatically - on the CLI when you omit `--cpu-sockets`/
+`--ram-slots`, and in the web form live as you type the manufacturer/model
+(plain JS, no build step). Drive bay size (2.5"/3.5"/mixed) and PSU vary per
+physical unit even within the same model, so those stay manual - PSU is
+entered as count x wattage (e.g. `2 x 750W`) rather than free text.
 
 ### Avoiding duplicate/near-duplicate parts
 

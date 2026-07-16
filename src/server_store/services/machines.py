@@ -8,6 +8,12 @@ from server_store.models import Machine, MachineStatus
 from server_store.services.errors import NotFoundError
 
 
+def derive_psu_label(psu_count: int | None, psu_watts: int | None) -> str | None:
+    if psu_count and psu_watts:
+        return f"{psu_count} x {psu_watts}W"
+    return None
+
+
 def add_machine(
     session: Session,
     *,
@@ -17,7 +23,10 @@ def add_machine(
     cpu_sockets: int | None = None,
     ram_slots: int | None = None,
     drive_bays: int | None = None,
+    bay_size: str | None = None,
     psu: str | None = None,
+    psu_count: int | None = None,
+    psu_watts: int | None = None,
     spec_notes: str | None = None,
     serial_number: str | None = None,
     condition: str | None = None,
@@ -32,7 +41,10 @@ def add_machine(
         cpu_sockets=cpu_sockets,
         ram_slots=ram_slots,
         drive_bays=drive_bays,
-        psu=psu,
+        bay_size=bay_size,
+        psu=psu or derive_psu_label(psu_count, psu_watts),
+        psu_count=psu_count,
+        psu_watts=psu_watts,
         spec_notes=spec_notes,
         serial_number=serial_number,
         condition=condition,
@@ -68,4 +80,9 @@ def distinct_manufacturers(session: Session) -> list[str]:
 
 def distinct_models(session: Session) -> list[str]:
     stmt = select(Machine.model).distinct().order_by(Machine.model)
+    return list(session.scalars(stmt))
+
+
+def distinct_sources(session: Session) -> list[str]:
+    stmt = select(Machine.source).distinct().where(Machine.source.is_not(None)).order_by(Machine.source)
     return list(session.scalars(stmt))

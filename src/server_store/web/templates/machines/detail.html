@@ -8,7 +8,7 @@
     <tr><th>Form factor</th><td>{{ machine.form_factor or "-" }}</td></tr>
     <tr><th>CPU sockets</th><td>{{ machine.cpu_sockets or "-" }}</td></tr>
     <tr><th>RAM slots</th><td>{{ machine.ram_slots or "-" }}</td></tr>
-    <tr><th>Drive bays</th><td>{{ machine.drive_bays or "-" }}</td></tr>
+    <tr><th>Drive bays</th><td>{{ machine.drive_bays or "-" }}{% if machine.bay_size %} ({{ machine.bay_size }}){% endif %}</td></tr>
     <tr><th>PSU</th><td>{{ machine.psu or "-" }}</td></tr>
     <tr><th>Serial number</th><td>{{ machine.serial_number or "-" }}</td></tr>
     <tr><th>Condition</th><td>{{ machine.condition or "-" }}</td></tr>

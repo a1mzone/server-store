@@ -73,7 +73,10 @@ class Machine(Base):
     cpu_sockets: Mapped[int | None] = mapped_column()
     ram_slots: Mapped[int | None] = mapped_column()
     drive_bays: Mapped[int | None] = mapped_column()
+    bay_size: Mapped[str | None] = mapped_column(String(10))  # 2.5", 3.5", mixed - varies per unit, not per model
     psu: Mapped[str | None] = mapped_column(String(100))
+    psu_count: Mapped[int | None] = mapped_column()  # 1, 2, 4 (redundancy)
+    psu_watts: Mapped[int | None] = mapped_column()
     spec_notes: Mapped[str | None] = mapped_column(Text)
     serial_number: Mapped[str | None] = mapped_column(String(100), unique=True)
     condition: Mapped[str | None] = mapped_column(String(50))
