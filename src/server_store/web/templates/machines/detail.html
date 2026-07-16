@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Machine #{{ machine.id }} - Server Store{% endblock %}
 {% block content %}
-  <h1>Machine #{{ machine.id }}: {{ machine.manufacturer }} {{ machine.model }}
-    <span class="badge {{ machine.status.value }}">{{ machine.status.value }}</span>
-  </h1>
+  <div class="toolbar">
+    <h1>Machine #{{ machine.id }}: {{ machine.manufacturer }} {{ machine.model }}
+      <span class="badge {{ machine.status.value }}">{{ machine.status.value }}</span>
+    </h1>
+    <a class="button secondary" href="/machines/{{ machine.id }}/edit">Edit</a>
+  </div>
   <table>
     <tr><th>Form factor</th><td>{{ machine.form_factor or "-" }}</td></tr>
     <tr><th>CPU sockets</th><td>{{ machine.cpu_sockets or "-" }}</td></tr>
@@ -32,4 +35,21 @@
       {% endfor %}
     </tbody>
   </table>
+
+  {% if machine.history %}
+  <h2>Edit history</h2>
+  <table>
+    <thead><tr><th>Changed</th><th>Field</th><th>Old value</th><th>New value</th></tr></thead>
+    <tbody>
+      {% for h in machine.history %}
+      <tr>
+        <td>{{ h.changed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>{{ h.field }}</td>
+        <td>{{ h.old_value or '-' }}</td>
+        <td>{{ h.new_value or '-' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
 {% endblock %}

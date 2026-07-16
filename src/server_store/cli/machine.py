@@ -244,3 +244,71 @@ def show(machine_id: Annotated[int, typer.Argument()]) -> None:
         console.print(f"  Status: {m.status.value}")
         if m.spec_notes:
             console.print(f"  Notes: {m.spec_notes}")
+
+
+@app.command("edit")
+def edit(
+    machine_id: Annotated[int, typer.Argument()],
+    manufacturer: Annotated[str | None, typer.Option()] = None,
+    model: Annotated[str | None, typer.Option()] = None,
+    form_factor: Annotated[str | None, typer.Option()] = None,
+    cpu_sockets: Annotated[int | None, typer.Option()] = None,
+    ram_slots: Annotated[int | None, typer.Option()] = None,
+    drive_bays: Annotated[int | None, typer.Option()] = None,
+    bay_size: Annotated[str | None, typer.Option()] = None,
+    psu: Annotated[str | None, typer.Option()] = None,
+    psu_count: Annotated[int | None, typer.Option()] = None,
+    psu_watts: Annotated[int | None, typer.Option()] = None,
+    spec_notes: Annotated[str | None, typer.Option()] = None,
+    serial_number: Annotated[str | None, typer.Option()] = None,
+    condition: Annotated[str | None, typer.Option()] = None,
+    purchase_price: Annotated[float | None, typer.Option()] = None,
+    purchase_date: Annotated[str | None, typer.Option(help="ISO format, e.g. 2026-07-13")] = None,
+    source: Annotated[str | None, typer.Option()] = None,
+) -> None:
+    """Edit a machine. Only pass the options for fields you want to change;
+    each changed field is recorded in its history (see `store machine history`)."""
+    updates: dict = {}
+    for name, value in (
+        ("manufacturer", manufacturer),
+        ("model", model),
+        ("form_factor", form_factor),
+        ("cpu_sockets", cpu_sockets),
+        ("ram_slots", ram_slots),
+        ("drive_bays", drive_bays),
+        ("bay_size", bay_size),
+        ("psu", psu),
+        ("psu_count", psu_count),
+        ("psu_watts", psu_watts),
+        ("spec_notes", spec_notes),
+        ("serial_number", serial_number),
+        ("condition", condition),
+        ("source", source),
+    ):
+        if value is not None:
+            updates[name] = value
+    if purchase_price is not None:
+        updates["purchase_price"] = Decimal(str(purchase_price))
+    if purchase_date is not None:
+        updates["purchase_date"] = date.fromisoformat(purchase_date)
+
+    if not updates:
+        err_console.print("[yellow]No fields provided - nothing to update.[/yellow]")
+        raise typer.Exit(code=1)
+
+    with session_scope() as session:
+        machine = machines.update_machine(session, machine_id, **updates)
+        console.print(f"[green]Updated machine #{machine.id}[/green]: {machine.manufacturer} {machine.model} ({len(updates)} field(s) submitted)")
+
+
+@app.command("history")
+def history(machine_id: Annotated[int, typer.Argument()]) -> None:
+    """Show the edit history for a machine."""
+    with session_scope() as session:
+        m = machines.get_machine(session, machine_id)
+        table = Table(title=f"History for machine #{m.id}")
+        for col in ("Changed at", "Field", "Old value", "New value"):
+            table.add_column(col)
+        for h in m.history:
+            table.add_row(str(h.changed_at), h.field, h.old_value or "-", h.new_value or "-")
+        console.print(table)

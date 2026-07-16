@@ -217,3 +217,56 @@ async def receive_machine_submit(request: Request, db: Session = Depends(get_db)
 def show_machine(request: Request, machine_id: int, db: Session = Depends(get_db)):
     machine = machines.get_machine(db, machine_id)
     return templates.TemplateResponse(request, "machines/detail.html", {"machine": machine})
+
+
+@router.get("/{machine_id}/edit")
+def edit_machine_form(request: Request, machine_id: int, db: Session = Depends(get_db)):
+    machine = machines.get_machine(db, machine_id)
+    return templates.TemplateResponse(
+        request, "machines/edit.html", {"machine": machine, **_machine_suggestions(db)}
+    )
+
+
+@router.post("/{machine_id}/edit")
+def edit_machine_submit(
+    request: Request,
+    machine_id: int,
+    manufacturer: str = Form(...),
+    model: str = Form(...),
+    form_factor: str = Form(""),
+    cpu_sockets: str = Form(""),
+    ram_slots: str = Form(""),
+    drive_bays: str = Form(""),
+    bay_size: str = Form(""),
+    psu: str = Form(""),
+    psu_count: str = Form(""),
+    psu_watts: str = Form(""),
+    serial_number: str = Form(""),
+    condition: str = Form(""),
+    purchase_price: str = Form(""),
+    purchase_date: str = Form(""),
+    source: str = Form(""),
+    spec_notes: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    machines.update_machine(
+        db,
+        machine_id,
+        manufacturer=manufacturer,
+        model=model,
+        form_factor=form_factor or None,
+        cpu_sockets=int(cpu_sockets) if cpu_sockets else None,
+        ram_slots=int(ram_slots) if ram_slots else None,
+        drive_bays=int(drive_bays) if drive_bays else None,
+        bay_size=bay_size or None,
+        psu=psu or None,
+        psu_count=int(psu_count) if psu_count else None,
+        psu_watts=int(psu_watts) if psu_watts else None,
+        spec_notes=spec_notes or None,
+        serial_number=serial_number or None,
+        condition=condition or None,
+        purchase_price=Decimal(purchase_price) if purchase_price else None,
+        purchase_date=date.fromisoformat(purchase_date) if purchase_date else None,
+        source=source or None,
+    )
+    return RedirectResponse(f"/machines/{machine_id}", status_code=303)

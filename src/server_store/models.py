@@ -89,6 +89,24 @@ class Machine(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     configs: Mapped[list["Config"]] = relationship(back_populates="machine")
+    history: Mapped[list["MachineHistory"]] = relationship(
+        back_populates="machine", order_by="MachineHistory.changed_at.desc()"
+    )
+
+
+class MachineHistory(Base):
+    """One row per changed field, recorded whenever a machine is edited."""
+
+    __tablename__ = "machine_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    machine_id: Mapped[int] = mapped_column(ForeignKey("machines.id"))
+    field: Mapped[str] = mapped_column(String(50))
+    old_value: Mapped[str | None] = mapped_column(Text)
+    new_value: Mapped[str | None] = mapped_column(Text)
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    machine: Mapped["Machine"] = relationship(back_populates="history")
 
 
 class Part(Base):

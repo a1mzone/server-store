@@ -4,8 +4,29 @@ from decimal import Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from server_store.models import Machine, MachineStatus
+from server_store.models import Machine, MachineHistory, MachineStatus
 from server_store.services.errors import NotFoundError
+
+# Fields editable via update_machine(); status is managed by the sales/build
+# workflow (allocate/sell), not a manual edit target.
+EDITABLE_FIELDS = [
+    "manufacturer",
+    "model",
+    "form_factor",
+    "cpu_sockets",
+    "ram_slots",
+    "drive_bays",
+    "bay_size",
+    "psu",
+    "psu_count",
+    "psu_watts",
+    "spec_notes",
+    "serial_number",
+    "condition",
+    "purchase_price",
+    "purchase_date",
+    "source",
+]
 
 
 def derive_psu_label(psu_count: int | None, psu_watts: int | None) -> str | None:
@@ -63,6 +84,42 @@ def get_machine(session: Session, machine_id: int) -> Machine:
     machine = session.get(Machine, machine_id)
     if machine is None:
         raise NotFoundError(f"machine {machine_id} not found")
+    return machine
+
+
+def update_machine(session: Session, machine_id: int, **fields) -> Machine:
+    """Apply the given field updates to a machine, recording a
+    MachineHistory row for each field whose value actually changes.
+    Unknown keys or keys not in EDITABLE_FIELDS are ignored."""
+    machine = get_machine(session, machine_id)
+
+    if "psu" in fields or "psu_count" in fields or "psu_watts" in fields:
+        psu_count = fields.get("psu_count", machine.psu_count)
+        psu_watts = fields.get("psu_watts", machine.psu_watts)
+        fields["psu"] = fields.get("psu") or derive_psu_label(psu_count, psu_watts)
+
+    changes = []
+    for field in EDITABLE_FIELDS:
+        if field not in fields:
+            continue
+        new_value = fields[field]
+        old_value = getattr(machine, field)
+        if old_value == new_value:
+            continue
+        changes.append(
+            MachineHistory(
+                machine_id=machine.id,
+                field=field,
+                old_value=str(old_value) if old_value is not None else None,
+                new_value=str(new_value) if new_value is not None else None,
+            )
+        )
+        setattr(machine, field, new_value)
+
+    if changes:
+        session.add_all(changes)
+        session.commit()
+        session.refresh(machine)
     return machine
 
 

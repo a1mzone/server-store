@@ -23,14 +23,22 @@ other immediately.
 
 ## Setup
 
-Requires Postgres running locally and [uv](https://docs.astral.sh/uv/).
+Requires Postgres and [uv](https://docs.astral.sh/uv/). The database is
+hosted on [Neon](https://neon.tech) (free tier) so more than one person can
+use the same live data - ask whoever set it up for the connection string,
+or create your own Neon project if starting fresh.
 
 ```bash
-createdb server_store
-cp .env.example .env   # adjust DATABASE_URL / store details if needed
+cp .env.example .env   # then set DATABASE_URL to your Neon connection string
 uv sync
 uv run alembic upgrade head
 ```
+
+`DATABASE_URL` needs the `postgresql+psycopg://` scheme (not plain
+`postgresql://`) and Neon's connection string already includes
+`?sslmode=require`, which is required. To run against a local Postgres
+instead, `createdb server_store` and use
+`postgresql+psycopg://<user>@/server_store`.
 
 ## CLI
 
@@ -90,6 +98,15 @@ uv run store config ram-plan --total-gb 400 --slots 24   # mixed sizes, e.g. 1x1
 ```
 
 Same tool is available on a config's detail page in the web app.
+
+### Editing a machine
+
+`store machine edit <id> [options]` (only pass the fields you want to
+change) or the "Edit" link on a machine's page in the web app. Every field
+that actually changes is recorded as a row in `machine_history` (old value,
+new value, timestamp) - `store machine history <id>` or the history table
+on the machine's page shows the full trail. Fields resubmitted unchanged
+don't generate a history entry.
 
 ### Receiving a machine with its parts
 

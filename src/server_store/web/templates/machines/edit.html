@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Edit Machine #{{ machine.id }} - Server Store{% endblock %}
+{% block content %}
+  <h1>Edit machine #{{ machine.id }}</h1>
+  <p class="muted"><a href="/machines/{{ machine.id }}">&larr; back to machine</a> &middot; every changed field is recorded in its history below.</p>
+
+  <datalist id="manufacturer-suggestions">
+    {% for m in manufacturer_suggestions %}<option value="{{ m }}">{% endfor %}
+  </datalist>
+  <datalist id="model-suggestions">
+    {% for m in model_suggestions %}<option value="{{ m }}">{% endfor %}
+  </datalist>
+  <datalist id="bay-size-suggestions">
+    {% for b in bay_size_suggestions %}<option value="{{ b }}">{% endfor %}
+  </datalist>
+
+  <form class="stacked" method="post" action="/machines/{{ machine.id }}/edit" id="machine-form">
+    <label>Manufacturer <input name="manufacturer" id="manufacturer" list="manufacturer-suggestions" required value="{{ machine.manufacturer }}"></label>
+    <label>Model <input name="model" id="model" list="model-suggestions" required value="{{ machine.model }}"></label>
+    <p id="known-spec-note" class="muted" style="display:none"></p>
+
+    <label>Form factor <input name="form_factor" placeholder="2U rack" value="{{ machine.form_factor or '' }}"></label>
+    <label>CPU sockets <input name="cpu_sockets" id="cpu_sockets" type="number" value="{{ machine.cpu_sockets or '' }}"></label>
+    <label>RAM slots <input name="ram_slots" id="ram_slots" type="number" value="{{ machine.ram_slots or '' }}"></label>
+    <label>Drive bays <input name="drive_bays" type="number" value="{{ machine.drive_bays or '' }}"></label>
+    <label>Bay size <input name="bay_size" list="bay-size-suggestions" placeholder='2.5&quot;, 3.5&quot;, or mixed - varies per unit' value="{{ machine.bay_size or '' }}"></label>
+
+    <label>PSU (free-text override) <input name="psu" placeholder="leave blank to use count x wattage below" value="{{ machine.psu or '' }}"></label>
+    <label>PSU count <input name="psu_count" type="number" placeholder="1, 2, or 4" value="{{ machine.psu_count or '' }}"></label>
+    <label>PSU wattage <input name="psu_watts" type="number" placeholder="e.g. 750" value="{{ machine.psu_watts or '' }}"></label>
+
+    <label>Serial number <input name="serial_number" value="{{ machine.serial_number or '' }}"></label>
+    <label>Condition <input name="condition" placeholder="refurbished" value="{{ machine.condition or '' }}"></label>
+    <label>Purchase price <input name="purchase_price" type="number" step="0.01" value="{{ machine.purchase_price if machine.purchase_price is not none else '' }}"></label>
+    <label>Purchase date <input name="purchase_date" type="date" value="{{ machine.purchase_date or '' }}"></label>
+    <label>Source (seller)
+      <select id="source_select" name="source">
+        <option value="" {% if not machine.source %}selected{% endif %}>-- none --</option>
+        {% for s in source_suggestions %}<option value="{{ s }}" {% if machine.source == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+        <option value="__new__">+ Add new business...</option>
+      </select>
+    </label>
+    <label id="source-new-label" style="display:none">New business name <input id="source_new" placeholder="Business name"></label>
+    <label>Spec notes <textarea name="spec_notes" rows="3">{{ machine.spec_notes or '' }}</textarea></label>
+    <button type="submit">Save changes</button>
+  </form>
+
+  <h2>History</h2>
+  {% if not machine.history %}
+    <p class="muted">No edits recorded yet.</p>
+  {% else %}
+  <table>
+    <thead><tr><th>Changed</th><th>Field</th><th>Old value</th><th>New value</th></tr></thead>
+    <tbody>
+      {% for h in machine.history %}
+      <tr>
+        <td>{{ h.changed_at.strftime('%Y-%m-%d %H:%M') }}</td>
+        <td>{{ h.field }}</td>
+        <td>{{ h.old_value or '-' }}</td>
+        <td>{{ h.new_value or '-' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+
+  <script>
+    const KNOWN_SPECS = {{ known_specs_json | safe }};
+
+    function applyKnownSpec() {
+      const manufacturer = document.getElementById('manufacturer').value.trim().toLowerCase();
+      const model = document.getElementById('model').value.trim().toLowerCase();
+      const note = document.getElementById('known-spec-note');
+      if (!manufacturer || !model) return;
+
+      const spec = KNOWN_SPECS[manufacturer + '|||' + model];
+      if (!spec) {
+        note.style.display = 'none';
+        return;
+      }
+
+      const cpuField = document.getElementById('cpu_sockets');
+      const ramField = document.getElementById('ram_slots');
+      if (!cpuField.value) cpuField.value = spec.cpu_sockets;
+      if (!ramField.value) ramField.value = spec.ram_slots;
+
+      note.textContent = 'Filled CPU sockets/RAM slots from a known spec for this model - please verify.';
+      note.style.display = 'block';
+    }
+
+    document.getElementById('manufacturer').addEventListener('change', applyKnownSpec);
+    document.getElementById('model').addEventListener('change', applyKnownSpec);
+
+    function onSourceChange() {
+      const select = document.getElementById('source_select');
+      const newLabel = document.getElementById('source-new-label');
+      const newInput = document.getElementById('source_new');
+      if (select.value === '__new__') {
+        select.removeAttribute('name');
+        newInput.setAttribute('name', 'source');
+        newLabel.style.display = 'block';
+      } else {
+        select.setAttribute('name', 'source');
+        newInput.removeAttribute('name');
+        newLabel.style.display = 'none';
+      }
+    }
+    document.getElementById('source_select').addEventListener('change', onSourceChange);
+  </script>
+{% endblock %}
