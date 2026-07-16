@@ -44,6 +44,13 @@ uv run store machine add --manufacturer Dell --model R730 --form-factor "2U rack
   --purchase-date 2026-07-01 --source "Bulk lot auction" --condition refurbished
 
 uv run store part add --category cpu --manufacturer Intel --model "Xeon E5-2690 v4"
+
+# For ram/disk, prefer structured spec options over typing --model by hand:
+# the label ("32GB DDR4-2666 ECC") is generated consistently so differently
+# phrased entries can't fragment into separate catalog parts.
+uv run store part add --category ram --manufacturer Samsung \
+  --capacity-gb 32 --speed-mhz 2666 --module-type DDR4 --ecc
+
 uv run store inventory stock --part-id 1 --quantity 4 --unit-cost 150 --condition used
 
 uv run store config create --name "R730 32-core/128GB" --machine-id 1 --sale-price 1800
@@ -58,6 +65,16 @@ uv run store invoice generate 1
 
 Run `uv run store <noun> --help` (machine, part, inventory, config,
 customer, order, invoice) to see every command.
+
+### Avoiding duplicate/near-duplicate parts
+
+`store part add` won't silently create a near-duplicate: it fuzzy-matches
+the new manufacturer+model against existing parts in the same category and,
+if something similar already exists, prints the matches and stops instead
+of creating a new row - re-run with `--confirm` if it really is a different
+part. Use `store part find <query>` to search the catalog before adding
+anything. Matching is also case/whitespace-normalized, so "Samsung" and
+"samsung " reuse the same part.
 
 ## Web app
 

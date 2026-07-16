@@ -15,6 +15,12 @@ def list_parts(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(request, "parts/list.html", {"parts": rows})
 
 
+@router.get("/find")
+def find_parts(request: Request, q: str = "", db: Session = Depends(get_db)):
+    rows = parts.search_parts(db, q) if q else []
+    return templates.TemplateResponse(request, "parts/find.html", {"query": q, "results": rows})
+
+
 @router.get("/new")
 def new_part_form(request: Request):
     return templates.TemplateResponse(request, "parts/new.html", {})
@@ -25,11 +31,86 @@ def create_part(
     request: Request,
     category: str = Form(...),
     manufacturer: str = Form(...),
-    model: str = Form(...),
+    model: str = Form(""),
+    capacity_gb: str = Form(""),
+    speed_mhz: str = Form(""),
+    module_type: str = Form(""),
+    ecc: bool = Form(False),
+    interface: str = Form(""),
+    cores: str = Form(""),
+    threads: str = Form(""),
     spec_notes: str = Form(""),
+    confirm: bool = Form(False),
     db: Session = Depends(get_db),
 ):
+    capacity_gb_i = int(capacity_gb) if capacity_gb else None
+    speed_mhz_i = int(speed_mhz) if speed_mhz else None
+    cores_i = int(cores) if cores else None
+    threads_i = int(threads) if threads else None
+
+    resolved_model = model.strip() or parts.derive_model_label(
+        category,
+        capacity_gb=capacity_gb_i,
+        speed_mhz=speed_mhz_i,
+        module_type=module_type or None,
+        ecc=ecc,
+        interface=interface or None,
+        cores=cores_i,
+        threads=threads_i,
+    )
+
+    form_state = {
+        "category": category,
+        "manufacturer": manufacturer,
+        "model": model,
+        "capacity_gb": capacity_gb,
+        "speed_mhz": speed_mhz,
+        "module_type": module_type,
+        "ecc": ecc,
+        "interface": interface,
+        "cores": cores,
+        "threads": threads,
+        "spec_notes": spec_notes,
+    }
+
+    if resolved_model is None:
+        return templates.TemplateResponse(
+            request,
+            "parts/new.html",
+            {
+                "error": "Enter a model, or fill in the structured spec fields for this category "
+                "(e.g. capacity + speed for ram).",
+                "form": form_state,
+            },
+            status_code=400,
+        )
+
+    exact = parts.find_exact_part(db, category=category, manufacturer=manufacturer, model=resolved_model)
+    if exact is not None:
+        return RedirectResponse("/parts", status_code=303)
+
+    if not confirm:
+        similar = parts.find_similar_parts(db, category=category, manufacturer=manufacturer, model=resolved_model)
+        if similar:
+            return templates.TemplateResponse(
+                request,
+                "parts/new.html",
+                {"similar": similar, "form": form_state},
+                status_code=400,
+            )
+
     parts.get_or_create_part(
-        db, category=category, manufacturer=manufacturer, model=model, spec_notes=spec_notes or None
+        db,
+        category=category,
+        manufacturer=manufacturer,
+        model=resolved_model,
+        spec_notes=spec_notes or None,
+        capacity_gb=capacity_gb_i,
+        speed_mhz=speed_mhz_i,
+        module_type=module_type or None,
+        ecc=ecc,
+        interface=interface or None,
+        cores=cores_i,
+        threads=threads_i,
     )
     return RedirectResponse("/parts", status_code=303)

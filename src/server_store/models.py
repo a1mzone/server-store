@@ -98,6 +98,19 @@ class Part(Base):
     manufacturer: Mapped[str] = mapped_column(String(100))
     model: Mapped[str] = mapped_column(String(150))
     spec_notes: Mapped[str | None] = mapped_column(Text)
+
+    # Structured spec fields, populated where the category calls for them.
+    # ram: capacity_gb, speed_mhz, module_type, ecc
+    # disk: capacity_gb, interface
+    # cpu: cores, threads
+    capacity_gb: Mapped[int | None] = mapped_column()
+    speed_mhz: Mapped[int | None] = mapped_column()
+    module_type: Mapped[str | None] = mapped_column(String(20))  # DDR3, DDR4, DDR5
+    ecc: Mapped[bool | None] = mapped_column()
+    interface: Mapped[str | None] = mapped_column(String(20))  # SATA, SAS, NVMe
+    cores: Mapped[int | None] = mapped_column()
+    threads: Mapped[int | None] = mapped_column()
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     __table_args__ = (UniqueConstraint("category", "manufacturer", "model", name="uq_part_identity"),)

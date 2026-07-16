@@ -2,23 +2,55 @@
 {% block title %}Add Part - Server Store{% endblock %}
 {% block content %}
   <h1>Add part</h1>
+  <p class="muted"><a href="/parts/find">Search the catalog</a> before adding — for ram/disk, fill in the
+    structured fields below instead of typing a model, so specs stay consistent.</p>
+
+  {% if error %}<div class="error-box">{{ error }}</div>{% endif %}
+
+  {% if similar %}
+  <div class="error-box">
+    <strong>This looks similar to existing part(s):</strong>
+    <table>
+      <thead><tr><th>ID</th><th>Category</th><th>Manufacturer</th><th>Model</th></tr></thead>
+      <tbody>
+        {% for p in similar %}
+        <tr><td>#{{ p.id }}</td><td>{{ p.category }}</td><td>{{ p.manufacturer }}</td><td>{{ p.model }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    If one of these is the same part, use it directly when stocking inventory. Otherwise tick
+    "this is a different part" below and submit again.
+  </div>
+  {% endif %}
+
   <form class="stacked" method="post" action="/parts/new">
     <label>Category
       <select name="category" required>
-        <option value="cpu">CPU</option>
-        <option value="ram">RAM</option>
-        <option value="disk">Disk</option>
-        <option value="psu">PSU</option>
-        <option value="nic">NIC</option>
-        <option value="gpu">GPU</option>
-        <option value="raid_card">RAID card</option>
-        <option value="cable">Cable</option>
-        <option value="other">Other</option>
+        {% for value, label in [("cpu","CPU"), ("ram","RAM"), ("disk","Disk"), ("psu","PSU"), ("nic","NIC"), ("gpu","GPU"), ("raid_card","RAID card"), ("cable","Cable"), ("other","Other")] %}
+        <option value="{{ value }}" {% if form and form.category == value %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
       </select>
     </label>
-    <label>Manufacturer <input name="manufacturer" required></label>
-    <label>Model <input name="model" required></label>
-    <label>Spec notes <textarea name="spec_notes" rows="3"></textarea></label>
+    <label>Manufacturer <input name="manufacturer" required value="{{ form.manufacturer if form else '' }}"></label>
+    <label>Model <input name="model" placeholder="leave blank to auto-generate from spec fields below (ram/disk)" value="{{ form.model if form else '' }}"></label>
+
+    <fieldset style="border:1px solid var(--border); border-radius:6px; margin-bottom:0.9rem; padding:0.8rem 1rem">
+      <legend>Structured spec (ram / disk / cpu)</legend>
+      <label>Capacity (GB) <input name="capacity_gb" type="number" placeholder="ram, disk" value="{{ form.capacity_gb if form else '' }}"></label>
+      <label>Speed (MHz) <input name="speed_mhz" type="number" placeholder="ram" value="{{ form.speed_mhz if form else '' }}"></label>
+      <label>Module type <input name="module_type" placeholder="ram: DDR3 / DDR4 / DDR5" value="{{ form.module_type if form else '' }}"></label>
+      <label><input name="ecc" type="checkbox" value="true" style="display:inline;width:auto" {% if form and form.ecc %}checked{% endif %}> ECC (ram)</label>
+      <label>Interface <input name="interface" placeholder="disk: SATA / SAS / NVMe" value="{{ form.interface if form else '' }}"></label>
+      <label>Cores <input name="cores" type="number" placeholder="cpu" value="{{ form.cores if form else '' }}"></label>
+      <label>Threads <input name="threads" type="number" placeholder="cpu" value="{{ form.threads if form else '' }}"></label>
+    </fieldset>
+
+    <label>Spec notes <textarea name="spec_notes" rows="3">{{ form.spec_notes if form else '' }}</textarea></label>
+
+    {% if similar %}
+    <label><input name="confirm" type="checkbox" value="true" style="display:inline;width:auto"> This is a different part, create it anyway</label>
+    {% endif %}
+
     <button type="submit">Add part</button>
   </form>
 {% endblock %}

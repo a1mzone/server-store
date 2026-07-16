@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Find Part - Server Store{% endblock %}
+{% block content %}
+  <h1>Find a part</h1>
+  <form class="inline" method="get" action="/parts/find" style="margin-bottom:1.5rem">
+    <input name="q" value="{{ query }}" placeholder="e.g. 32GB or Xeon or Samsung" style="max-width:320px">
+    <button type="submit">Search</button>
+  </form>
+
+  {% if query %}
+  <table>
+    <thead><tr><th>ID</th><th>Category</th><th>Manufacturer</th><th>Model</th></tr></thead>
+    <tbody>
+      {% for p in results %}
+      <tr><td>#{{ p.id }}</td><td>{{ p.category }}</td><td>{{ p.manufacturer }}</td><td>{{ p.model }}</td></tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No matches.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+{% endblock %}
