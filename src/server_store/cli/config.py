@@ -6,7 +6,10 @@ from rich.table import Table
 
 from server_store.models import ConfigStatus
 from server_store.services import configs
-from server_store.cli.util import console, session_scope
+from server_store.services import machines as machines_service
+from server_store.services.ram_planner import plan_ram
+from server_store.services.errors import NotFoundError
+from server_store.cli.util import console, err_console, session_scope
 
 app = typer.Typer(help="Build and manage sellable configs (a machine plus allocated parts).")
 
@@ -94,4 +97,45 @@ def show(config_id: Annotated[int, typer.Argument()]) -> None:
             table.add_column(col)
         for cp in c.parts:
             table.add_row(str(cp.part_id), cp.part.category, f"{cp.part.manufacturer} {cp.part.model}", str(cp.quantity))
+        console.print(table)
+
+
+@app.command("ram-plan")
+def ram_plan(
+    total_gb: Annotated[int, typer.Option(help="Target total RAM in GB, e.g. 512")],
+    machine_id: Annotated[int | None, typer.Option(help="Look up RAM slot count from this machine")] = None,
+    slots: Annotated[int | None, typer.Option(help="Override/-provide RAM slot count directly")] = None,
+) -> None:
+    """Suggest module-size/quantity combinations that add up to a target RAM total.
+
+    Prefers a single module size (e.g. 16 x 32GB); falls back to a mix of two
+    sizes when the target doesn't divide evenly into any single size.
+    """
+    with session_scope() as session:
+        resolved_slots = slots
+        if machine_id is not None:
+            try:
+                machine = machines_service.get_machine(session, machine_id)
+            except NotFoundError as exc:
+                err_console.print(f"[bold red]Error:[/bold red] {exc}")
+                raise typer.Exit(code=1) from exc
+            if machine.ram_slots is None and resolved_slots is None:
+                err_console.print(f"[bold red]Error:[/bold red] machine {machine_id} has no ram_slots set; pass --slots")
+                raise typer.Exit(code=1)
+            resolved_slots = resolved_slots or machine.ram_slots
+
+        if resolved_slots is None:
+            err_console.print("[bold red]Error:[/bold red] pass --slots or --machine-id")
+            raise typer.Exit(code=1)
+
+        plans = plan_ram(total_gb, resolved_slots)
+        if not plans:
+            console.print(f"No combination of standard module sizes reaches {total_gb}GB within {resolved_slots} slots.")
+            return
+
+        table = Table(title=f"{total_gb}GB across up to {resolved_slots} slots")
+        for col in ("Modules", "Slots used", "Type"):
+            table.add_column(col)
+        for p in plans:
+            table.add_row(p.label(), f"{p.slots_used}/{resolved_slots}", "mixed" if p.mixed else "uniform")
         console.print(table)

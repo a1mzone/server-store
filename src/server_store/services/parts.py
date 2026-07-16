@@ -151,3 +151,15 @@ def list_parts(session: Session, *, category: str | None = None) -> list[Part]:
     if category is not None:
         stmt = stmt.where(Part.category == category)
     return list(session.scalars(stmt))
+
+
+def distinct_manufacturers(session: Session) -> list[str]:
+    stmt = select(Part.manufacturer).distinct().order_by(Part.manufacturer)
+    return list(session.scalars(stmt))
+
+
+def distinct_models(session: Session, *, category: str | None = None) -> list[str]:
+    stmt = select(Part.model).distinct().order_by(Part.model)
+    if category is not None:
+        stmt = stmt.where(Part.category == category)
+    return list(session.scalars(stmt))

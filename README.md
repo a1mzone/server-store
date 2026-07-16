@@ -66,6 +66,20 @@ uv run store invoice generate 1
 Run `uv run store <noun> --help` (machine, part, inventory, config,
 customer, order, invoice) to see every command.
 
+### RAM planner
+
+Given a target total and a machine's RAM slot count, suggests module
+size/quantity combinations that reach it - a single size where possible
+(e.g. `16 x 32GB`), falling back to a two-size mix for totals that don't
+divide evenly into any standard size:
+
+```bash
+uv run store config ram-plan --total-gb 512 --machine-id 1
+uv run store config ram-plan --total-gb 400 --slots 24   # mixed sizes, e.g. 1x16GB + 3x128GB
+```
+
+Same tool is available on a config's detail page in the web app.
+
 ### Avoiding duplicate/near-duplicate parts
 
 `store part add` won't silently create a near-duplicate: it fuzzy-matches
@@ -84,7 +98,11 @@ uv run store-web
 ```
 
 Then open http://127.0.0.1:8000 - it covers the same workflow through
-forms, plus PDF download links on the invoice pages.
+forms, plus PDF download links on the invoice pages. Manufacturer/model
+fields autocomplete (native `<datalist>`, no JS) from a small seed list of
+common Dell/HP servers and component manufacturers
+(`src/server_store/seed_suggestions.py`), merged with whatever's already in
+your database - so it grows as you add real data.
 
 ## Data model
 

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from server_store.seed_suggestions import KNOWN_MACHINE_MANUFACTURERS, KNOWN_SERVER_MODELS
 from server_store.services import machines
 from server_store.web.deps import get_db
 from server_store.web.templating import templates
@@ -19,8 +20,12 @@ def list_machines(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/new")
-def new_machine_form(request: Request):
-    return templates.TemplateResponse(request, "machines/new.html", {})
+def new_machine_form(request: Request, db: Session = Depends(get_db)):
+    manufacturers = sorted(set(KNOWN_MACHINE_MANUFACTURERS) | set(machines.distinct_manufacturers(db)))
+    models = sorted(set(m for _, m in KNOWN_SERVER_MODELS) | set(machines.distinct_models(db)))
+    return templates.TemplateResponse(
+        request, "machines/new.html", {"manufacturer_suggestions": manufacturers, "model_suggestions": models}
+    )
 
 
 @router.post("/new")

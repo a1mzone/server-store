@@ -5,6 +5,7 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from server_store.services import configs, machines, parts
+from server_store.services.ram_planner import plan_ram
 from server_store.web.deps import get_db
 from server_store.web.templating import templates
 
@@ -43,11 +44,18 @@ def create_config(
 
 
 @router.get("/{config_id}")
-def show_config(request: Request, config_id: int, db: Session = Depends(get_db)):
+def show_config(request: Request, config_id: int, ram_target_gb: int | None = None, db: Session = Depends(get_db)):
     config = configs.get_config(db, config_id)
     all_parts = parts.list_parts(db)
+
+    ram_plans = None
+    if ram_target_gb is not None and config.machine.ram_slots:
+        ram_plans = plan_ram(ram_target_gb, config.machine.ram_slots)
+
     return templates.TemplateResponse(
-        request, "configs/detail.html", {"config": config, "parts": all_parts}
+        request,
+        "configs/detail.html",
+        {"config": config, "parts": all_parts, "ram_target_gb": ram_target_gb, "ram_plans": ram_plans},
     )
 
 

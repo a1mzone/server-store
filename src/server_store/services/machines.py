@@ -59,3 +59,13 @@ def list_machines(session: Session, *, status: MachineStatus | None = None) -> l
     if status is not None:
         stmt = stmt.where(Machine.status == status)
     return list(session.scalars(stmt))
+
+
+def distinct_manufacturers(session: Session) -> list[str]:
+    stmt = select(Machine.manufacturer).distinct().order_by(Machine.manufacturer)
+    return list(session.scalars(stmt))
+
+
+def distinct_models(session: Session) -> list[str]:
+    stmt = select(Machine.model).distinct().order_by(Machine.model)
+    return list(session.scalars(stmt))

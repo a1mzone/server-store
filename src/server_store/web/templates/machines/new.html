@@ -2,9 +2,15 @@
 {% block title %}Add Machine - Server Store{% endblock %}
 {% block content %}
   <h1>Add machine</h1>
+  <datalist id="manufacturer-suggestions">
+    {% for m in manufacturer_suggestions %}<option value="{{ m }}">{% endfor %}
+  </datalist>
+  <datalist id="model-suggestions">
+    {% for m in model_suggestions %}<option value="{{ m }}">{% endfor %}
+  </datalist>
   <form class="stacked" method="post" action="/machines/new">
-    <label>Manufacturer <input name="manufacturer" required></label>
-    <label>Model <input name="model" required></label>
+    <label>Manufacturer <input name="manufacturer" list="manufacturer-suggestions" required></label>
+    <label>Model <input name="model" list="model-suggestions" required></label>
     <label>Form factor <input name="form_factor" placeholder="2U rack"></label>
     <label>CPU sockets <input name="cpu_sockets" type="number"></label>
     <label>RAM slots <input name="ram_slots" type="number"></label>

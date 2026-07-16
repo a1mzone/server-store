@@ -40,6 +40,37 @@
   </table>
 
   {% if config.status.value != "sold" %}
+  <h2>RAM planner</h2>
+  {% if not config.machine.ram_slots %}
+    <p class="muted">This machine has no RAM slot count set - <a href="/machines/{{ config.machine.id }}">add one</a> to use the planner.</p>
+  {% else %}
+  <form class="inline" method="get" action="/configs/{{ config.id }}" style="margin-bottom:1rem">
+    <label style="display:flex;align-items:center;gap:0.4rem">Target total RAM (GB)
+      <input name="ram_target_gb" type="number" min="1" value="{{ ram_target_gb or '' }}" style="width:7rem" required>
+    </label>
+    <button type="submit">Suggest modules</button>
+  </form>
+  {% if ram_plans is not none %}
+    {% if not ram_plans %}
+    <p class="muted">No combination of standard module sizes reaches {{ ram_target_gb }}GB within {{ config.machine.ram_slots }} slots.</p>
+    {% else %}
+    <table>
+      <thead><tr><th>Modules</th><th>Slots used</th><th>Type</th></tr></thead>
+      <tbody>
+        {% for p in ram_plans %}
+        <tr>
+          <td>{{ p.label() }}</td>
+          <td>{{ p.slots_used }}/{{ config.machine.ram_slots }}</td>
+          <td>{{ "mixed" if p.mixed else "uniform" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="muted">Pick a module size above, then allocate that many of the matching RAM part below.</p>
+    {% endif %}
+  {% endif %}
+  {% endif %}
+
   <h2>Allocate a part</h2>
   {% if not parts %}
     <p class="muted">No parts in the catalog yet. <a href="/parts/new">Add one first</a>.</p>

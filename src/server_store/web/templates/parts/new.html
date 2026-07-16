@@ -23,6 +23,13 @@
   </div>
   {% endif %}
 
+  <datalist id="manufacturer-suggestions">
+    {% for m in manufacturer_suggestions %}<option value="{{ m }}">{% endfor %}
+  </datalist>
+  <datalist id="model-suggestions">
+    {% for m in model_suggestions %}<option value="{{ m }}">{% endfor %}
+  </datalist>
+
   <form class="stacked" method="post" action="/parts/new">
     <label>Category
       <select name="category" required>
@@ -31,8 +38,8 @@
         {% endfor %}
       </select>
     </label>
-    <label>Manufacturer <input name="manufacturer" required value="{{ form.manufacturer if form else '' }}"></label>
-    <label>Model <input name="model" placeholder="leave blank to auto-generate from spec fields below (ram/disk)" value="{{ form.model if form else '' }}"></label>
+    <label>Manufacturer <input name="manufacturer" list="manufacturer-suggestions" required value="{{ form.manufacturer if form else '' }}"></label>
+    <label>Model <input name="model" list="model-suggestions" placeholder="leave blank to auto-generate from spec fields below (ram/disk)" value="{{ form.model if form else '' }}"></label>
 
     <fieldset style="border:1px solid var(--border); border-radius:6px; margin-bottom:0.9rem; padding:0.8rem 1rem">
       <legend>Structured spec (ram / disk / cpu)</legend>

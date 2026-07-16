@@ -2,11 +2,18 @@ from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
+from server_store.seed_suggestions import KNOWN_PART_MANUFACTURERS
 from server_store.services import parts
 from server_store.web.deps import get_db
 from server_store.web.templating import templates
 
 router = APIRouter(prefix="/parts", tags=["parts"])
+
+
+def _suggestions(db: Session) -> dict:
+    manufacturers = sorted(set(KNOWN_PART_MANUFACTURERS) | set(parts.distinct_manufacturers(db)))
+    models = sorted(set(parts.distinct_models(db)))
+    return {"manufacturer_suggestions": manufacturers, "model_suggestions": models}
 
 
 @router.get("")
@@ -22,8 +29,8 @@ def find_parts(request: Request, q: str = "", db: Session = Depends(get_db)):
 
 
 @router.get("/new")
-def new_part_form(request: Request):
-    return templates.TemplateResponse(request, "parts/new.html", {})
+def new_part_form(request: Request, db: Session = Depends(get_db)):
+    return templates.TemplateResponse(request, "parts/new.html", _suggestions(db))
 
 
 @router.post("/new")
@@ -81,6 +88,7 @@ def create_part(
                 "error": "Enter a model, or fill in the structured spec fields for this category "
                 "(e.g. capacity + speed for ram).",
                 "form": form_state,
+                **_suggestions(db),
             },
             status_code=400,
         )
@@ -95,7 +103,7 @@ def create_part(
             return templates.TemplateResponse(
                 request,
                 "parts/new.html",
-                {"similar": similar, "form": form_state},
+                {"similar": similar, "form": form_state, **_suggestions(db)},
                 status_code=400,
             )
 
