@@ -35,6 +35,10 @@ def add(
         bool | None, typer.Option("--ecc/--no-ecc", help="ram: ECC memory (defaults to ECC for ram)")
     ] = None,
     interface: Annotated[str | None, typer.Option(help='disk: SATA, SAS, "NVMe U.2", "NVMe PCIe"')] = None,
+    media_type: Annotated[
+        str | None, typer.Option(help="disk: SSD or HDD (defaults from --capacity-gb if omitted)")
+    ] = None,
+    rpm: Annotated[int | None, typer.Option(help="disk: 7200, 10000, or 15000 (HDD only; defaults from capacity)")] = None,
     cores: Annotated[int | None, typer.Option(help="cpu: core count")] = None,
     threads: Annotated[int | None, typer.Option(help="cpu: thread count")] = None,
     spec_notes: Annotated[str | None, typer.Option()] = None,
@@ -55,6 +59,12 @@ def add(
         if ecc is None:
             ecc = True
 
+    if category == "disk" and capacity_gb and media_type is None:
+        defaults = parts.infer_disk_defaults(capacity_gb)
+        media_type = defaults["media_type"]
+        rpm = rpm if rpm is not None else defaults["rpm"]
+        console.print(f"[dim]Defaulting to {media_type}{f' {rpm}RPM' if rpm else ''} for {capacity_gb}GB - override with --media-type/--rpm[/dim]")
+
     with session_scope() as session:
         resolved_model = model or parts.derive_model_label(
             category,
@@ -64,6 +74,8 @@ def add(
             module_form=module_form,
             ecc=ecc,
             interface=interface,
+            media_type=media_type,
+            rpm=rpm,
             cores=cores,
             threads=threads,
         )
@@ -104,6 +116,8 @@ def add(
             module_form=module_form,
             ecc=ecc,
             interface=interface,
+            media_type=media_type,
+            rpm=rpm,
             cores=cores,
             threads=threads,
         )

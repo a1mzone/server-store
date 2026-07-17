@@ -131,16 +131,16 @@ don't generate a history entry.
 ### Receiving a machine with its parts
 
 `store machine receive` / the web app's `/machines/receive` page adds the
-machine and, in one step, records everything it came installed with -
-mixed RAM sizes included (e.g. 8x32GB + 8x16GB is fine, no need for a single
-uniform size). Each RAM/disk/NIC/RAID/extra line finds-or-creates the
-catalog part, stocks it, and immediately allocates it into a new draft
-config on the machine - net effect on general spare-parts inventory is
-zero, since these parts arrived already installed rather than as loose
-stock. The web form suggests commonly-fitted RAID controllers/NICs for
-known models (`KNOWN_SERVER_ACCESSORIES` in `seed_suggestions.py`) - these
-are starting suggestions, not a fact about your specific unit, so check
-what's actually fitted.
+machine and, in one step, records everything it came installed with - CPU,
+RAM (mixed sizes included, e.g. 8x32GB + 8x16GB), disks, NIC, RAID card,
+and extras. Each line finds-or-creates the catalog part, stocks it, and
+immediately allocates it into a new draft config on the machine - net
+effect on general spare-parts inventory is zero, since these parts arrived
+already installed rather than as loose stock. The web form suggests
+commonly-fitted CPUs/RAID controllers/NICs for known models
+(`KNOWN_SERVER_ACCESSORIES` in `seed_suggestions.py`) - these are starting
+suggestions, not a fact about your specific unit, so check what's actually
+fitted. CPU quantity defaults to the known socket count.
 
 ### Known machine specs
 
@@ -154,6 +154,27 @@ step) - including defaulting every RAM row's DDR type to match. Drive bay
 size (2.5"/3.5"/mixed) and PSU vary per
 physical unit even within the same model, so those stay manual - PSU is
 entered as count x wattage (e.g. `2 x 750W`) rather than free text.
+
+CPU suggestions follow the right generation per chassis too: E5 v1/v2 for
+12th gen Dell/Gen8 HP, E5 v3/v4 for 13th gen/Gen9, and Xeon Scalable
+(Silver/Gold/Platinum) for 14th gen Dell (R640/R740/R740xd), HP Gen10,
+Lenovo SR630/SR650, and the Supermicro 6029P-WTR - picking the wrong
+generation here would suggest CPUs that don't physically fit the socket.
+
+### Disk media type and RPM defaults
+
+Capacity alone predicts media type and speed class well enough in the
+enterprise/server market to default from it (`infer_disk_defaults()` in
+`services/parts.py`, mirrored in JS for the live web form):
+
+- 146/300/450GB -> 15K RPM SAS HDD
+- 600/900/1200/1800/2400GB -> 10K RPM SAS HDD
+- 1TB+ round numbers (1000/2000/4000/...) -> 7.2K RPM nearline HDD
+- Typical SSD capacity points (200/400/480/512/960/1920GB, ...) -> SSD
+
+These are just defaults - `--media-type`/`--rpm` (CLI) or the per-row
+dropdowns (web) override them, for the rare case (a 300GB SAS SSD exists,
+it's just uncommon).
 
 ### RAM/disk conventions
 

@@ -137,8 +137,8 @@ async def receive_machine_submit(request: Request, db: Session = Depends(get_db)
         )
 
     disk_lines = []
-    for qty, capacity, interface, manufacturer in zipped(
-        "disk_qty", "disk_capacity_gb", "disk_interface", "disk_manufacturer"
+    for qty, capacity, interface, media_type, rpm, manufacturer in zipped(
+        "disk_qty", "disk_capacity_gb", "disk_interface", "disk_media_type", "disk_rpm", "disk_manufacturer"
     ):
         if not qty or not capacity:
             continue
@@ -147,6 +147,8 @@ async def receive_machine_submit(request: Request, db: Session = Depends(get_db)
                 quantity=int(qty),
                 capacity_gb=int(capacity),
                 interface=interface or None,
+                media_type=media_type or None,
+                rpm=int(rpm) if rpm else None,
                 manufacturer=manufacturer.strip() or "Unknown",
             )
         )
@@ -160,6 +162,21 @@ async def receive_machine_submit(request: Request, db: Session = Depends(get_db)
         extra_lines.append(
             ExtraLine(category=category or "other", manufacturer=manufacturer.strip(), model=model.strip(), quantity=int(qty) if qty else 1)
         )
+
+    cpu_manufacturer = str(form.get("cpu_manufacturer", "")).strip()
+    cpu_model = str(form.get("cpu_model", "")).strip()
+    cpu_qty = str(form.get("cpu_qty", "")).strip()
+    cpu_sockets_raw = str(form.get("cpu_sockets", "")).strip()
+    cpu_line = (
+        ExtraLine(
+            category="cpu",
+            manufacturer=cpu_manufacturer,
+            model=cpu_model,
+            quantity=int(cpu_qty) if cpu_qty else (int(cpu_sockets_raw) if cpu_sockets_raw else 1),
+        )
+        if cpu_manufacturer and cpu_model
+        else None
+    )
 
     nic_manufacturer = str(form.get("nic_manufacturer", "")).strip()
     nic_model = str(form.get("nic_model", "")).strip()
@@ -204,6 +221,7 @@ async def receive_machine_submit(request: Request, db: Session = Depends(get_db)
         ),
         config_name=opt("config_name") or f"{manufacturer} {model} - as received",
         sale_price=Decimal(sale_price) if sale_price else None,
+        cpu=cpu_line,
         ram_lines=ram_lines,
         disk_lines=disk_lines,
         nic=nic_line,

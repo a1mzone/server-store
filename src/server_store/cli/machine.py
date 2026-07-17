@@ -6,7 +6,7 @@ import typer
 from rich.table import Table
 
 from server_store.models import MachineStatus
-from server_store.seed_suggestions import known_specs
+from server_store.seed_suggestions import known_accessories, known_specs
 from server_store.services import machines
 from server_store.services.receiving import DiskLine, ExtraLine, RamLine, receive_machine
 from server_store.cli.util import console, err_console, session_scope
@@ -70,14 +70,22 @@ def add(
         console.print(f"[green]Added machine #{machine.id}[/green]: {machine.manufacturer} {machine.model}")
 
 
-def _parse_ram(raw: str, *, default_module_type: str | None = None) -> RamLine:
+def _split_pipe_fields(raw: str, *, min_fields: int, max_fields: int, usage: str) -> list[str]:
+    """Split 'a|b|c' into exactly max_fields parts, padding missing trailing
+    fields with '' - or raise a clear error instead of a raw unpack crash if
+    there are too few required fields or too many fields altogether (e.g. an
+    extra stray '|')."""
     parts = [p.strip() for p in raw.split("|")]
-    if len(parts) < 2:
-        raise typer.BadParameter(
-            f"--ram '{raw}': expected 'qty|capacity_gb|speed_mhz|module_type|module_form|ecc|manufacturer'"
-        )
-    parts += [""] * (7 - len(parts))
-    qty, capacity, speed, module_type, module_form, ecc, manufacturer = parts
+    if len(parts) < min_fields or len(parts) > max_fields:
+        raise typer.BadParameter(f"'{raw}': expected {usage} ({len(parts)} field(s) found)")
+    return parts + [""] * (max_fields - len(parts))
+
+
+def _parse_ram(raw: str, *, default_module_type: str | None = None) -> RamLine:
+    usage = "'qty|capacity_gb|speed_mhz|module_type|module_form|ecc|manufacturer'"
+    qty, capacity, speed, module_type, module_form, ecc, manufacturer = _split_pipe_fields(
+        raw, min_fields=2, max_fields=7, usage=usage
+    )
     # Servers are assumed RDIMM/ECC; only an explicit negative opts out.
     ecc_bool = ecc.strip().lower() not in ("no", "false", "0", "non-ecc")
     try:
@@ -95,32 +103,34 @@ def _parse_ram(raw: str, *, default_module_type: str | None = None) -> RamLine:
 
 
 def _parse_disk(raw: str) -> DiskLine:
-    parts = [p.strip() for p in raw.split("|")]
-    if len(parts) < 2:
-        raise typer.BadParameter(f"--disk '{raw}': expected 'qty|capacity_gb|interface|manufacturer'")
-    parts += [""] * (4 - len(parts))
-    qty, capacity, interface, manufacturer = parts
+    usage = (
+        "'qty|capacity_gb|interface|media_type|rpm|manufacturer' (media_type/rpm default "
+        "from capacity if omitted - e.g. 300/600GB -> 15K/10K SAS HDD, 1TB+ -> 7.2K, typical SSD sizes -> SSD)"
+    )
+    qty, capacity, interface, media_type, rpm, manufacturer = _split_pipe_fields(
+        raw, min_fields=2, max_fields=6, usage=usage
+    )
     try:
         return DiskLine(
-            quantity=int(qty), capacity_gb=int(capacity), interface=interface or None, manufacturer=manufacturer or "Unknown"
+            quantity=int(qty),
+            capacity_gb=int(capacity),
+            interface=interface or None,
+            media_type=media_type.upper() or None,
+            rpm=int(rpm) if rpm else None,
+            manufacturer=manufacturer or "Unknown",
         )
     except ValueError as exc:
-        raise typer.BadParameter(f"--disk '{raw}': qty and capacity_gb must be numbers") from exc
+        raise typer.BadParameter(f"--disk '{raw}': qty, capacity_gb, and rpm must be numbers") from exc
 
 
 def _parse_extra(raw: str, *, category: str | None = None) -> ExtraLine:
-    parts = [p.strip() for p in raw.split("|")]
     if category is not None:
-        if len(parts) < 2:
-            raise typer.BadParameter(f"'{raw}': expected 'manufacturer|model'")
-        parts += [""] * (3 - len(parts))
-        manufacturer, model, qty = parts
+        manufacturer, model, qty = _split_pipe_fields(raw, min_fields=2, max_fields=3, usage="'manufacturer|model|qty'")
         cat = category
     else:
-        if len(parts) < 3:
-            raise typer.BadParameter(f"--extra '{raw}': expected 'category|manufacturer|model|qty'")
-        parts += [""] * (4 - len(parts))
-        cat, manufacturer, model, qty = parts
+        cat, manufacturer, model, qty = _split_pipe_fields(
+            raw, min_fields=3, max_fields=4, usage="'category|manufacturer|model|qty'"
+        )
     try:
         return ExtraLine(category=cat, manufacturer=manufacturer, model=model, quantity=int(qty) if qty else 1)
     except ValueError as exc:
@@ -133,6 +143,9 @@ def receive(
     model: Annotated[str, typer.Option()],
     config_name: Annotated[str | None, typer.Option(help="Defaults to '<manufacturer> <model> - as received'")] = None,
     sale_price: Annotated[float | None, typer.Option()] = None,
+    cpu: Annotated[
+        str | None, typer.Option(help="'manufacturer|model|qty' - qty defaults to the known CPU socket count")
+    ] = None,
     ram: Annotated[
         list[str],
         typer.Option(
@@ -141,7 +154,13 @@ def receive(
             "to RDIMM; ecc defaults to true - servers are assumed RDIMM/ECC)"
         ),
     ] = [],
-    disk: Annotated[list[str], typer.Option(help="Repeatable. 'qty|capacity_gb|interface|manufacturer'")] = [],
+    disk: Annotated[
+        list[str],
+        typer.Option(
+            help="Repeatable. 'qty|capacity_gb|interface|media_type|rpm|manufacturer' "
+            "(media_type/rpm default from capacity if omitted)"
+        ),
+    ] = [],
     nic: Annotated[str | None, typer.Option(help="'manufacturer|model'")] = None,
     raid: Annotated[str | None, typer.Option(help="'manufacturer|model'")] = None,
     extra: Annotated[list[str], typer.Option(help="Repeatable. 'category|manufacturer|model|qty'")] = [],
@@ -151,15 +170,16 @@ def receive(
     source: Annotated[str | None, typer.Option()] = None,
     bay_size: Annotated[str | None, typer.Option(help='2.5", 3.5", or mixed')] = None,
 ) -> None:
-    """Add a machine and everything it came installed with - RAM, disks, a
-    NIC/daughter card, a RAID card, and any other non-standard cards - in one
-    shot. Builds a draft config on the machine with it all allocated.
+    """Add a machine and everything it came installed with - CPU, RAM, disks,
+    a NIC/daughter card, a RAID card, and any other non-standard cards - in
+    one shot. Builds a draft config on the machine with it all allocated.
 
     Example (module_form/ecc omitted below since RDIMM/ECC is the default for ram):
 
       store machine receive --manufacturer Dell --model "PowerEdge R730" \\
+        --cpu "Intel|Xeon E5-2690 v4" \\
         --ram "8|32|2666||||Samsung" --ram "8|16|2666||||Samsung" \\
-        --disk "8|600|SAS|Seagate" \\
+        --disk "8|600|SAS||||Seagate" \\
         --nic "Dell|Broadcom 5720 QP 1GbE NDC" --raid "Dell|PERC H730" \\
         --extra "gpu|NVIDIA|Tesla P4|1"
     """
@@ -169,8 +189,14 @@ def receive(
     ram_type = spec.get("ram_type") if spec else None
     if spec:
         console.print(f"[dim]Using known spec for {manufacturer} {model}: {spec}[/dim]")
+        accessories = known_accessories(manufacturer, model)
+        if accessories and accessories.get("cpus"):
+            console.print(f"[dim]Commonly fitted CPUs: {', '.join(accessories['cpus'])}[/dim]")
 
     try:
+        cpu_line = _parse_extra(cpu, category="cpu") if cpu else None
+        if cpu_line is not None and cpu is not None and cpu.count("|") < 2 and cpu_sockets:
+            cpu_line.quantity = cpu_sockets
         ram_lines = [_parse_ram(r, default_module_type=ram_type) for r in ram]
         disk_lines = [_parse_disk(d) for d in disk]
         nic_line = _parse_extra(nic, category="nic") if nic else None
@@ -194,6 +220,7 @@ def receive(
                 purchase_date=date.fromisoformat(purchase_date) if purchase_date else None,
                 source=source,
             ),
+            cpu=cpu_line,
             config_name=config_name or f"{manufacturer} {model} - as received",
             sale_price=Decimal(str(sale_price)) if sale_price is not None else None,
             ram_lines=ram_lines,

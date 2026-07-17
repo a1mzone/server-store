@@ -23,7 +23,15 @@ class DiskLine:
     quantity: int
     capacity_gb: int
     interface: str | None = None
+    media_type: str | None = None
+    rpm: int | None = None
     manufacturer: str = "Unknown"
+
+    def __post_init__(self) -> None:
+        if self.media_type is None:
+            defaults = parts.infer_disk_defaults(self.capacity_gb)
+            self.media_type = defaults["media_type"]
+            self.rpm = self.rpm if self.rpm is not None else defaults["rpm"]
 
 
 @dataclass
@@ -50,6 +58,7 @@ def receive_machine(
     machine_kwargs: dict,
     config_name: str,
     sale_price: Decimal | None = None,
+    cpu: ExtraLine | None = None,
     ram_lines: list[RamLine] | None = None,
     disk_lines: list[DiskLine] | None = None,
     nic: ExtraLine | None = None,
@@ -57,11 +66,14 @@ def receive_machine(
     extras: list[ExtraLine] | None = None,
 ) -> tuple[Machine, Config]:
     """Add a machine and, in one step, record everything it came installed
-    with: RAM, disks, a NIC/daughter card, a RAID card, and any other
+    with: CPU, RAM, disks, a NIC/daughter card, a RAID card, and any other
     non-standard PCIe cards. Builds a draft config on the machine with all
     of it allocated, ready to price and mark available."""
     machine = machines.add_machine(session, **machine_kwargs)
     config = configs.create_config(session, name=config_name, machine_id=machine.id, sale_price=sale_price)
+
+    if cpu is not None:
+        _install(session, config.id, category="cpu", manufacturer=cpu.manufacturer, model=cpu.model, quantity=cpu.quantity)
 
     for line in ram_lines or []:
         _install(
@@ -88,6 +100,8 @@ def receive_machine(
             quantity=line.quantity,
             capacity_gb=line.capacity_gb,
             interface=line.interface,
+            media_type=line.media_type,
+            rpm=line.rpm,
         )
 
     if nic is not None:

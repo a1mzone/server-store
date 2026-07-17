@@ -44,6 +44,21 @@
       <option value="NVMe PCIe">NVMe PCIe</option>
     </select>
   </td>
+  <td>
+    <select name="disk_media_type">
+      <option value=""></option>
+      <option value="SSD">SSD</option>
+      <option value="HDD">HDD</option>
+    </select>
+  </td>
+  <td>
+    <select name="disk_rpm">
+      <option value=""></option>
+      <option value="7200">7.2K</option>
+      <option value="10000">10K</option>
+      <option value="15000">15K</option>
+    </select>
+  </td>
   <td><input name="disk_manufacturer" placeholder="optional"></td>
 </tr>
 {% endmacro %}
@@ -125,7 +140,13 @@
     <label>Config name <input name="config_name" placeholder="defaults to '<manufacturer> <model> - as received'"></label>
     <label>Sale price <input name="sale_price" type="number" step="0.01"></label>
 
-    <h2>RAM installed</h2>
+    <h2>CPU installed</h2>
+    <p class="muted" id="cpu-hint" style="display:none"></p>
+    <label>Manufacturer <input name="cpu_manufacturer" value="Intel"></label>
+    <label>Model <input name="cpu_model" id="cpu_model"></label>
+    <label>Quantity <input name="cpu_qty" id="cpu_qty" type="number" min="1" placeholder="defaults to CPU sockets above"></label>
+
+    <h2 style="margin-top:1.5rem">RAM installed</h2>
     <table>
       <thead><tr><th>Qty</th><th>Capacity</th><th>Speed</th><th>Type</th><th>Form</th><th>ECC</th><th>Manufacturer</th></tr></thead>
       <tbody id="ram-rows">
@@ -137,8 +158,10 @@
     <template id="ram-row-template">{{ ram_row() }}</template>
 
     <h2 style="margin-top:1.5rem">Disks installed</h2>
+    <p class="muted">Media type/RPM default from capacity (e.g. 300/600GB -> 15K/10K SAS, 1TB+ -> 7.2K nearline,
+      typical SSD sizes -> SSD) - override per row if it's the exception.</p>
     <table>
-      <thead><tr><th>Qty</th><th>Capacity</th><th>Interface</th><th>Manufacturer</th></tr></thead>
+      <thead><tr><th>Qty</th><th>Capacity</th><th>Interface</th><th>Media</th><th>RPM</th><th>Manufacturer</th></tr></thead>
       <tbody id="disk-rows">
         {{ disk_row() }}
         {{ disk_row() }}
@@ -175,12 +198,24 @@
     const KNOWN_SPECS = {{ known_specs_json | safe }};
     const KNOWN_ACCESSORIES = {{ known_accessories_json | safe }};
     let currentRamType = null;
-    let currentAccessories = { nics: [], raid_cards: [] };
+    let currentAccessories = { cpus: [], nics: [], raid_cards: [] };
 
     const ramManufacturerOptions = [...document.getElementById('manufacturer-suggestions-ram').options].map((o) => o.value);
     const diskManufacturerOptions = [...document.getElementById('manufacturer-suggestions-disk').options].map((o) => o.value);
     const ramCapacityOptions = [...document.getElementById('capacity-suggestions-ram').options].map((o) => o.value);
     const diskCapacityOptions = [...document.getElementById('capacity-suggestions-disk').options].map((o) => o.value);
+
+    // Mirrors infer_disk_defaults() in services/parts.py - keep in sync.
+    const DISK_15K_GB = new Set([146, 300, 450]);
+    const DISK_10K_GB = new Set([600, 900, 1200, 1800, 2400]);
+    const DISK_SSD_GB = new Set([120, 200, 240, 400, 480, 512, 800, 960, 1600, 1920, 3200, 3840, 6400, 7680, 15360]);
+    function inferDiskDefaults(capacityGb) {
+      if (DISK_15K_GB.has(capacityGb)) return { media: 'HDD', rpm: '15000' };
+      if (DISK_10K_GB.has(capacityGb)) return { media: 'HDD', rpm: '10000' };
+      if (DISK_SSD_GB.has(capacityGb)) return { media: 'SSD', rpm: '' };
+      if (capacityGb >= 1000) return { media: 'HDD', rpm: '7200' };
+      return { media: 'SSD', rpm: '' };
+    }
 
     function attachRamRowAutocomplete(row) {
       attachAutocomplete(row.querySelector('input[name="ram_capacity_gb"]'), () => ramCapacityOptions);
@@ -188,8 +223,19 @@
     }
 
     function attachDiskRowAutocomplete(row) {
-      attachAutocomplete(row.querySelector('input[name="disk_capacity_gb"]'), () => diskCapacityOptions);
+      const capacityInput = row.querySelector('input[name="disk_capacity_gb"]');
+      attachAutocomplete(capacityInput, () => diskCapacityOptions);
       attachAutocomplete(row.querySelector('input[name="disk_manufacturer"]'), () => diskManufacturerOptions);
+
+      capacityInput.addEventListener('change', function () {
+        const capacityGb = parseInt(capacityInput.value, 10);
+        if (!capacityGb) return;
+        const defaults = inferDiskDefaults(capacityGb);
+        const mediaSelect = row.querySelector('select[name="disk_media_type"]');
+        const rpmSelect = row.querySelector('select[name="disk_rpm"]');
+        if (!mediaSelect.value) mediaSelect.value = defaults.media;
+        if (!rpmSelect.value) rpmSelect.value = defaults.rpm;
+      });
     }
 
     function addRow(templateId, tbodyId) {
@@ -235,6 +281,7 @@
       const model = document.getElementById('model').value.trim().toLowerCase();
       const key = manufacturer + '|||' + model;
       const note = document.getElementById('known-spec-note');
+      const cpuHint = document.getElementById('cpu-hint');
       const nicHint = document.getElementById('nic-hint');
       const raidHint = document.getElementById('raid-hint');
 
@@ -242,8 +289,10 @@
       if (spec) {
         const cpuField = document.getElementById('cpu_sockets');
         const ramField = document.getElementById('ram_slots');
+        const cpuQtyField = document.getElementById('cpu_qty');
         if (!cpuField.value) cpuField.value = spec.cpu_sockets;
         if (!ramField.value) ramField.value = spec.ram_slots;
+        if (!cpuQtyField.value && spec.cpu_sockets) cpuQtyField.value = spec.cpu_sockets;
         currentRamType = spec.ram_type || null;
         if (currentRamType) {
           document.querySelectorAll('select[name="ram_module_type"]').forEach(function (sel) { sel.value = currentRamType; });
@@ -256,13 +305,16 @@
       }
 
       const accessories = KNOWN_ACCESSORIES[key];
-      currentAccessories = accessories || { nics: [], raid_cards: [] };
+      currentAccessories = accessories || { cpus: [], nics: [], raid_cards: [] };
       if (accessories) {
+        cpuHint.textContent = 'Commonly fitted: ' + (accessories.cpus || []).join(', ') || 'no typical options on file';
         nicHint.textContent = 'Commonly fitted: ' + (accessories.nics || []).join(', ') || 'no typical options on file';
         raidHint.textContent = 'Commonly fitted: ' + (accessories.raid_cards || []).join(', ') || 'no typical options on file';
+        cpuHint.style.display = accessories.cpus && accessories.cpus.length ? 'block' : 'none';
         nicHint.style.display = accessories.nics && accessories.nics.length ? 'block' : 'none';
         raidHint.style.display = accessories.raid_cards && accessories.raid_cards.length ? 'block' : 'none';
       } else {
+        cpuHint.style.display = 'none';
         nicHint.style.display = 'none';
         raidHint.style.display = 'none';
       }
@@ -274,6 +326,7 @@
     attachAutocomplete(document.getElementById('manufacturer'), 'manufacturer-suggestions');
     attachAutocomplete(document.getElementById('model'), 'model-suggestions');
     attachAutocomplete(document.getElementById('bay_size'), 'bay-size-suggestions');
+    attachAutocomplete(document.getElementById('cpu_model'), () => currentAccessories.cpus || []);
     attachAutocomplete(document.getElementById('nic_model'), () => currentAccessories.nics || []);
     attachAutocomplete(document.getElementById('raid_model'), () => currentAccessories.raid_cards || []);
 

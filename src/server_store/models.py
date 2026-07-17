@@ -122,7 +122,7 @@ class Part(Base):
 
     # Structured spec fields, populated where the category calls for them.
     # ram: capacity_gb, speed_mhz, module_type, module_form, ecc
-    # disk: capacity_gb, interface
+    # disk: capacity_gb, interface, media_type, rpm
     # cpu: cores, threads
     capacity_gb: Mapped[int | None] = mapped_column()
     speed_mhz: Mapped[int | None] = mapped_column()
@@ -130,6 +130,8 @@ class Part(Base):
     module_form: Mapped[str | None] = mapped_column(String(20))  # RDIMM, UDIMM, LRDIMM
     ecc: Mapped[bool | None] = mapped_column()
     interface: Mapped[str | None] = mapped_column(String(20))  # SATA, SAS, NVMe U.2, NVMe PCIe
+    media_type: Mapped[str | None] = mapped_column(String(10))  # SSD, HDD
+    rpm: Mapped[int | None] = mapped_column()  # HDD only: 7200, 10000, 15000
     cores: Mapped[int | None] = mapped_column()
     threads: Mapped[int | None] = mapped_column()
 

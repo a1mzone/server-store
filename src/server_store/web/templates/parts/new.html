@@ -83,6 +83,21 @@
           <option value="NVMe PCIe">NVMe PCIe</option>
         </select>
       </label>
+      <label>Media type (disk)
+        <select name="media_type" id="media_type">
+          <option value="">-</option>
+          <option value="SSD">SSD</option>
+          <option value="HDD">HDD</option>
+        </select>
+      </label>
+      <label>RPM (disk, HDD only)
+        <select name="rpm" id="rpm">
+          <option value="">-</option>
+          <option value="7200">7.2K</option>
+          <option value="10000">10K</option>
+          <option value="15000">15K</option>
+        </select>
+      </label>
       <label>Cores <input name="cores" type="number" placeholder="cpu" value="{{ form.cores if form else '' }}"></label>
       <label>Threads <input name="threads" type="number" placeholder="cpu" value="{{ form.threads if form else '' }}"></label>
     </fieldset>
@@ -113,6 +128,18 @@
     attachAutocomplete(document.getElementById('capacity_gb'), () => capacityLists[categorySelect.value] || []);
     attachAutocomplete(document.querySelector('input[name="model"]'), 'model-suggestions');
 
+    // Mirrors infer_disk_defaults() in services/parts.py - keep in sync.
+    const DISK_15K_GB = new Set([146, 300, 450]);
+    const DISK_10K_GB = new Set([600, 900, 1200, 1800, 2400]);
+    const DISK_SSD_GB = new Set([120, 200, 240, 400, 480, 512, 800, 960, 1600, 1920, 3200, 3840, 6400, 7680, 15360]);
+    function inferDiskDefaults(capacityGb) {
+      if (DISK_15K_GB.has(capacityGb)) return { media: 'HDD', rpm: '15000' };
+      if (DISK_10K_GB.has(capacityGb)) return { media: 'HDD', rpm: '10000' };
+      if (DISK_SSD_GB.has(capacityGb)) return { media: 'SSD', rpm: '' };
+      if (capacityGb >= 1000) return { media: 'HDD', rpm: '7200' };
+      return { media: 'SSD', rpm: '' };
+    }
+
     function onCategoryChange() {
       if (categorySelect.value === 'ram') {
         document.getElementById('module_form').value = 'RDIMM';
@@ -121,5 +148,16 @@
     }
     categorySelect.addEventListener('change', onCategoryChange);
     onCategoryChange();
+
+    document.getElementById('capacity_gb').addEventListener('change', function () {
+      if (categorySelect.value !== 'disk') return;
+      const capacityGb = parseInt(this.value, 10);
+      if (!capacityGb) return;
+      const defaults = inferDiskDefaults(capacityGb);
+      const mediaSelect = document.getElementById('media_type');
+      const rpmSelect = document.getElementById('rpm');
+      if (!mediaSelect.value) mediaSelect.value = defaults.media;
+      if (!rpmSelect.value) rpmSelect.value = defaults.rpm;
+    });
   </script>
 {% endblock %}

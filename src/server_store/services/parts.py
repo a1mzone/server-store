@@ -9,6 +9,31 @@ from server_store.services.errors import NotFoundError
 
 SIMILARITY_THRESHOLD = 0.72
 
+# Capacity points (GB) at the two common enterprise SAS HDD speed classes.
+# Anything else >= 1000GB is nearline/bulk storage, conventionally 7.2K RPM;
+# below that and not in either set, we assume SSD (matches the SSD capacity
+# points below almost exactly at the small end - 200/400/480GB etc).
+_DISK_15K_CAPACITIES_GB = {146, 300, 450}
+_DISK_10K_CAPACITIES_GB = {600, 900, 1200, 1800, 2400}
+_DISK_SSD_CAPACITIES_GB = {120, 200, 240, 400, 480, 512, 800, 960, 1600, 1920, 3200, 3840, 6400, 7680, 15360}
+
+
+def infer_disk_defaults(capacity_gb: int) -> dict[str, int | str | None]:
+    """Best-guess media type (and RPM for HDD) from capacity alone, since
+    that's overwhelmingly predictable in the enterprise/server market - e.g.
+    300GB/600GB are conventionally 15K/10K SAS HDDs, 1TB+ round numbers are
+    7.2K nearline, and typical SSD capacity points (480GB, 960GB, ...) are
+    SSD. Always just a default - a 300GB SAS SSD exists, it's just rare."""
+    if capacity_gb in _DISK_15K_CAPACITIES_GB:
+        return {"media_type": "HDD", "rpm": 15000}
+    if capacity_gb in _DISK_10K_CAPACITIES_GB:
+        return {"media_type": "HDD", "rpm": 10000}
+    if capacity_gb in _DISK_SSD_CAPACITIES_GB:
+        return {"media_type": "SSD", "rpm": None}
+    if capacity_gb >= 1000:
+        return {"media_type": "HDD", "rpm": 7200}
+    return {"media_type": "SSD", "rpm": None}
+
 
 def _normalize(text: str) -> str:
     return re.sub(r"\s+", " ", text.strip())
@@ -23,6 +48,8 @@ def derive_model_label(
     module_form: str | None = None,
     ecc: bool | None = None,
     interface: str | None = None,
+    media_type: str | None = None,
+    rpm: int | None = None,
     cores: int | None = None,
     threads: int | None = None,
 ) -> str | None:
@@ -44,6 +71,10 @@ def derive_model_label(
         bits = [f"{capacity_gb}GB"]
         if interface:
             bits.append(interface)
+        if media_type == "SSD":
+            bits.append("SSD")
+        elif media_type == "HDD" and rpm:
+            bits.append(f"{rpm / 1000:g}K")
         return " ".join(bits)
 
     return None
@@ -98,6 +129,8 @@ def get_or_create_part(
     module_form: str | None = None,
     ecc: bool | None = None,
     interface: str | None = None,
+    media_type: str | None = None,
+    rpm: int | None = None,
     cores: int | None = None,
     threads: int | None = None,
 ) -> Part:
@@ -113,6 +146,8 @@ def get_or_create_part(
             module_form=module_form,
             ecc=ecc,
             interface=interface,
+            media_type=media_type,
+            rpm=rpm,
             cores=cores,
             threads=threads,
         )
@@ -137,6 +172,8 @@ def get_or_create_part(
         module_form=module_form.upper() if module_form else None,
         ecc=ecc,
         interface=interface or None,
+        media_type=media_type or None,
+        rpm=rpm,
         cores=cores,
         threads=threads,
     )

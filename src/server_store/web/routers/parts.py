@@ -64,6 +64,8 @@ def create_part(
     module_form: str = Form(""),
     ecc: bool = Form(False),
     interface: str = Form(""),
+    media_type: str = Form(""),
+    rpm: str = Form(""),
     cores: str = Form(""),
     threads: str = Form(""),
     spec_notes: str = Form(""),
@@ -80,6 +82,13 @@ def create_part(
     # ram would be an explicit user choice, not just an unset default.
     module_form_value = module_form or ("RDIMM" if category == "ram" else None)
 
+    media_type_value = media_type or None
+    rpm_value = int(rpm) if rpm else None
+    if category == "disk" and capacity_gb_i and media_type_value is None:
+        defaults = parts.infer_disk_defaults(capacity_gb_i)
+        media_type_value = defaults["media_type"]
+        rpm_value = rpm_value if rpm_value is not None else defaults["rpm"]
+
     resolved_model = model.strip() or parts.derive_model_label(
         category,
         capacity_gb=capacity_gb_i,
@@ -88,6 +97,8 @@ def create_part(
         module_form=module_form_value,
         ecc=ecc,
         interface=interface or None,
+        media_type=media_type_value,
+        rpm=rpm_value,
         cores=cores_i,
         threads=threads_i,
     )
@@ -102,6 +113,8 @@ def create_part(
         "module_form": module_form,
         "ecc": ecc,
         "interface": interface,
+        "media_type": media_type,
+        "rpm": rpm,
         "cores": cores,
         "threads": threads,
         "spec_notes": spec_notes,
@@ -146,6 +159,8 @@ def create_part(
         module_form=module_form_value,
         ecc=ecc,
         interface=interface or None,
+        media_type=media_type_value,
+        rpm=rpm_value,
         cores=cores_i,
         threads=threads_i,
     )
