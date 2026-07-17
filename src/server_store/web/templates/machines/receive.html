@@ -5,7 +5,11 @@
 <tr>
   <td><input name="ram_qty" type="number" min="1" style="width:4.5rem"></td>
   <td><input name="ram_capacity_gb" type="number" min="1" style="width:6rem" placeholder="GB"></td>
-  <td><input name="ram_speed_mhz" type="number" style="width:6rem" placeholder="MHz"></td>
+  <td>
+    <select name="ram_speed_mhz">
+      <option value="">-</option>
+    </select>
+  </td>
   <td>
     <select name="ram_module_type">
       <option value=""></option>
@@ -197,6 +201,7 @@
   <script>
     const KNOWN_SPECS = {{ known_specs_json | safe }};
     const KNOWN_ACCESSORIES = {{ known_accessories_json | safe }};
+    const RAM_SPEEDS = {{ ram_speeds_json | safe }};
     let currentRamType = null;
     let currentAccessories = { cpus: [], nics: [], raid_cards: [] };
 
@@ -217,9 +222,20 @@
       return { media: 'SSD', rpm: '' };
     }
 
+    function updateRamSpeedOptions(row) {
+      const typeSelect = row.querySelector('select[name="ram_module_type"]');
+      const speedSelect = row.querySelector('select[name="ram_speed_mhz"]');
+      const previousValue = speedSelect.value;
+      const speeds = RAM_SPEEDS[typeSelect.value] || [];
+      speedSelect.innerHTML = '<option value="">-</option>' + speeds.map((s) => `<option value="${s}">${s} MHz</option>`).join('');
+      if (speeds.includes(Number(previousValue))) speedSelect.value = previousValue;
+    }
+
     function attachRamRowAutocomplete(row) {
       attachAutocomplete(row.querySelector('input[name="ram_capacity_gb"]'), () => ramCapacityOptions);
       attachAutocomplete(row.querySelector('input[name="ram_manufacturer"]'), () => ramManufacturerOptions);
+      row.querySelector('select[name="ram_module_type"]').addEventListener('change', function () { updateRamSpeedOptions(row); });
+      updateRamSpeedOptions(row);
     }
 
     function attachDiskRowAutocomplete(row) {
@@ -295,7 +311,10 @@
         if (!cpuQtyField.value && spec.cpu_sockets) cpuQtyField.value = spec.cpu_sockets;
         currentRamType = spec.ram_type || null;
         if (currentRamType) {
-          document.querySelectorAll('select[name="ram_module_type"]').forEach(function (sel) { sel.value = currentRamType; });
+          document.querySelectorAll('select[name="ram_module_type"]').forEach(function (sel) {
+            sel.value = currentRamType;
+            sel.dispatchEvent(new Event('change'));
+          });
         }
         note.textContent = 'Filled CPU sockets/RAM slots/RAM type from a known spec for this model - please verify.';
         note.style.display = 'block';

@@ -14,6 +14,7 @@ from server_store.seed_suggestions import (
     KNOWN_MACHINE_SOURCES,
     KNOWN_RAM_CAPACITIES_GB,
     KNOWN_RAM_MANUFACTURERS,
+    KNOWN_RAM_SPEEDS_MHZ,
     KNOWN_SERVER_ACCESSORIES,
     KNOWN_SERVER_MODELS,
     KNOWN_SERVER_SPECS,
@@ -41,6 +42,7 @@ def _machine_suggestions(db: Session) -> dict:
         "disk_manufacturer_suggestions": sorted(set(KNOWN_DISK_MANUFACTURERS)),
         "ram_capacity_suggestions": KNOWN_RAM_CAPACITIES_GB,
         "disk_capacity_suggestions": KNOWN_DISK_CAPACITIES_GB,
+        "ram_speeds_json": json.dumps(KNOWN_RAM_SPEEDS_MHZ),
     }
 
 

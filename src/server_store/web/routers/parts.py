@@ -1,3 +1,5 @@
+import json
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -9,6 +11,7 @@ from server_store.seed_suggestions import (
     KNOWN_PART_MANUFACTURERS,
     KNOWN_RAM_CAPACITIES_GB,
     KNOWN_RAM_MANUFACTURERS,
+    KNOWN_RAM_SPEEDS_MHZ,
     all_known_accessory_models,
 )
 from server_store.services import parts
@@ -32,6 +35,7 @@ def _suggestions(db: Session) -> dict:
         "disk_manufacturer_suggestions": sorted(set(KNOWN_DISK_MANUFACTURERS)),
         "ram_capacity_suggestions": KNOWN_RAM_CAPACITIES_GB,
         "disk_capacity_suggestions": KNOWN_DISK_CAPACITIES_GB,
+        "ram_speeds_json": json.dumps(KNOWN_RAM_SPEEDS_MHZ),
     }
 
 

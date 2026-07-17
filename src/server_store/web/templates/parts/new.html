@@ -56,7 +56,11 @@
     <fieldset style="border:1px solid var(--border); border-radius:6px; margin-bottom:0.9rem; padding:0.8rem 1rem">
       <legend>Structured spec (ram / disk / cpu)</legend>
       <label>Capacity (GB) <input name="capacity_gb" id="capacity_gb" type="number" placeholder="ram, disk" value="{{ form.capacity_gb if form else '' }}"></label>
-      <label>Speed (MHz) <input name="speed_mhz" type="number" placeholder="ram" value="{{ form.speed_mhz if form else '' }}"></label>
+      <label>Speed (MHz)
+        <select name="speed_mhz" id="speed_mhz">
+          <option value="">-</option>
+        </select>
+      </label>
       <label>Module type
         <select name="module_type" id="module_type">
           <option value="">-</option>
@@ -148,6 +152,18 @@
     }
     categorySelect.addEventListener('change', onCategoryChange);
     onCategoryChange();
+
+    const RAM_SPEEDS = {{ ram_speeds_json | safe }};
+    function updateRamSpeedOptions() {
+      const typeSelect = document.getElementById('module_type');
+      const speedSelect = document.getElementById('speed_mhz');
+      const previousValue = speedSelect.value;
+      const speeds = RAM_SPEEDS[typeSelect.value] || [];
+      speedSelect.innerHTML = '<option value="">-</option>' + speeds.map((s) => `<option value="${s}">${s} MHz</option>`).join('');
+      if (speeds.includes(Number(previousValue))) speedSelect.value = previousValue;
+    }
+    document.getElementById('module_type').addEventListener('change', updateRamSpeedOptions);
+    updateRamSpeedOptions();
 
     document.getElementById('capacity_gb').addEventListener('change', function () {
       if (categorySelect.value !== 'disk') return;

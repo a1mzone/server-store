@@ -142,6 +142,14 @@ commonly-fitted CPUs/RAID controllers/NICs for known models
 suggestions, not a fact about your specific unit, so check what's actually
 fitted. CPU quantity defaults to the known socket count.
 
+RAM/CPU/disk quantities are validated against the machine's known RAM
+slots, CPU sockets, and drive bays (when set) - submitting more than fits
+is rejected with a clear error before anything is created, rather than
+silently over-allocating. RAM speed is a dropdown of standard ECC RDIMM
+speeds scoped to whichever DDR generation is selected per row
+(`KNOWN_RAM_SPEEDS_MHZ` in `seed_suggestions.py`) - DDR3 offers
+800/1066/1333/1600/1866MHz, DDR4 offers 2133/2400/2666/2933/3200MHz, etc.
+
 ### Known machine specs
 
 CPU socket count, RAM slot count, and RAM generation (DDR3/DDR4) are fixed

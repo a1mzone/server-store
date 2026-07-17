@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from server_store.models import Config, Machine
 from server_store.services import configs, inventory, machines, parts
+from server_store.services.errors import InvalidStateError
 
 
 @dataclass
@@ -52,6 +53,33 @@ def _install(session: Session, config_id: int, *, category: str, manufacturer: s
     configs.allocate_part(session, config_id=config_id, part_id=part.id, quantity=quantity)
 
 
+def _validate_capacity(
+    machine_kwargs: dict,
+    *,
+    cpu: ExtraLine | None,
+    ram_lines: list[RamLine] | None,
+    disk_lines: list[DiskLine] | None,
+) -> None:
+    """Reject line totals that exceed the machine's known physical capacity
+    (RAM slots, CPU sockets, drive bays) - checked before anything is
+    created, so a bad submission fails cleanly with nothing partially done."""
+    ram_slots = machine_kwargs.get("ram_slots")
+    if ram_slots is not None:
+        total_ram = sum(line.quantity for line in ram_lines or [])
+        if total_ram > ram_slots:
+            raise InvalidStateError(f"RAM quantity ({total_ram}) exceeds the machine's {ram_slots} RAM slots")
+
+    cpu_sockets = machine_kwargs.get("cpu_sockets")
+    if cpu_sockets is not None and cpu is not None and cpu.quantity > cpu_sockets:
+        raise InvalidStateError(f"CPU quantity ({cpu.quantity}) exceeds the machine's {cpu_sockets} CPU sockets")
+
+    drive_bays = machine_kwargs.get("drive_bays")
+    if drive_bays is not None:
+        total_disks = sum(line.quantity for line in disk_lines or [])
+        if total_disks > drive_bays:
+            raise InvalidStateError(f"Disk quantity ({total_disks}) exceeds the machine's {drive_bays} drive bays")
+
+
 def receive_machine(
     session: Session,
     *,
@@ -69,6 +97,8 @@ def receive_machine(
     with: CPU, RAM, disks, a NIC/daughter card, a RAID card, and any other
     non-standard PCIe cards. Builds a draft config on the machine with all
     of it allocated, ready to price and mark available."""
+    _validate_capacity(machine_kwargs, cpu=cpu, ram_lines=ram_lines, disk_lines=disk_lines)
+
     machine = machines.add_machine(session, **machine_kwargs)
     config = configs.create_config(session, name=config_name, machine_id=machine.id, sale_price=sale_price)
 

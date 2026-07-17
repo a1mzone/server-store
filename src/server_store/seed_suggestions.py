@@ -299,6 +299,13 @@ KNOWN_DISK_CAPACITIES_GB: list[int] = [
 
 KNOWN_RAM_CAPACITIES_GB: list[int] = STANDARD_MODULE_SIZES_GB
 
+# Common ECC RDIMM speeds (MHz) by DDR generation.
+KNOWN_RAM_SPEEDS_MHZ: dict[str, list[int]] = {
+    "DDR3": [800, 1066, 1333, 1600, 1866],
+    "DDR4": [2133, 2400, 2666, 2933, 3200],
+    "DDR5": [4800, 5600],
+}
+
 KNOWN_PART_MANUFACTURERS: list[str] = [
     "Intel",
     "AMD",

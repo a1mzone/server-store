@@ -168,6 +168,7 @@ def receive(
     purchase_price: Annotated[float | None, typer.Option()] = None,
     purchase_date: Annotated[str | None, typer.Option(help="ISO format, e.g. 2026-07-13")] = None,
     source: Annotated[str | None, typer.Option()] = None,
+    drive_bays: Annotated[int | None, typer.Option(help="Used to validate disk quantity doesn't exceed it")] = None,
     bay_size: Annotated[str | None, typer.Option(help='2.5", 3.5", or mixed')] = None,
 ) -> None:
     """Add a machine and everything it came installed with - CPU, RAM, disks,
@@ -214,6 +215,7 @@ def receive(
                 model=model,
                 cpu_sockets=cpu_sockets,
                 ram_slots=ram_slots,
+                drive_bays=drive_bays,
                 bay_size=bay_size,
                 condition=condition,
                 purchase_price=Decimal(str(purchase_price)) if purchase_price is not None else None,
