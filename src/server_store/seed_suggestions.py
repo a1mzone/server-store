@@ -161,6 +161,54 @@ def known_accessories(manufacturer: str, model: str) -> dict[str, list[str]] | N
     return normalized.get(key)
 
 
+def all_known_accessory_names() -> dict[str, list[str]]:
+    """Flatten KNOWN_SERVER_ACCESSORIES into deduped {"nic": [...], "raid_card": [...]}
+    full names (e.g. "Dell PERC H730"), for use as free-text model autocomplete
+    that doesn't depend on any of these ever having been typed into the DB."""
+    names: dict[str, set[str]] = {"nic": set(), "raid_card": set()}
+    for accessories in KNOWN_SERVER_ACCESSORIES.values():
+        names["nic"].update(accessories.get("nics", []))
+        names["raid_card"].update(accessories.get("raid_cards", []))
+    return {category: sorted(values) for category, values in names.items()}
+
+
+def split_accessory_name(name: str) -> tuple[str, str]:
+    """"Dell PERC H730" -> ("Dell", "PERC H730") - matches how seed_catalog()
+    splits these into Part(manufacturer=..., model=...) rows."""
+    manufacturer, _, model = name.partition(" ")
+    return manufacturer, model
+
+
+def all_known_accessory_models() -> dict[str, list[str]]:
+    """Same as all_known_accessory_names() but just the model part (post-split),
+    matching what's actually stored in the DB - use this for model-only
+    autocomplete so it doesn't duplicate against DB-seeded entries."""
+    return {
+        category: sorted({split_accessory_name(n)[1] for n in names})
+        for category, names in all_known_accessory_names().items()
+    }
+
+
+# Common Xeon E5 CPU models for the server generations above - DDR3-era
+# (v1/v2, Sandy Bridge/Ivy Bridge) and DDR4-era (v3/v4, Haswell/Broadwell).
+# A starting point, not exhaustive - extend as you add machines with
+# different CPUs.
+KNOWN_CPU_MODELS: list[tuple[str, str]] = [
+    ("Intel", "Xeon E5-2620 v2"),
+    ("Intel", "Xeon E5-2650 v2"),
+    ("Intel", "Xeon E5-2670 v2"),
+    ("Intel", "Xeon E5-2690 v2"),
+    ("Intel", "Xeon E5-2620 v3"),
+    ("Intel", "Xeon E5-2650 v3"),
+    ("Intel", "Xeon E5-2680 v3"),
+    ("Intel", "Xeon E5-2690 v3"),
+    ("Intel", "Xeon E5-2620 v4"),
+    ("Intel", "Xeon E5-2650 v4"),
+    ("Intel", "Xeon E5-2680 v4"),
+    ("Intel", "Xeon E5-2690 v4"),
+]
+
+
 KNOWN_MACHINE_MANUFACTURERS: list[str] = ["Dell", "HP", "HPE", "Lenovo", "Supermicro", "Cisco", "IBM"]
 
 KNOWN_MACHINE_SOURCES: list[str] = [

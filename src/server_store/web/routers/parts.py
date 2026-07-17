@@ -3,11 +3,13 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from server_store.seed_suggestions import (
+    KNOWN_CPU_MODELS,
     KNOWN_DISK_CAPACITIES_GB,
     KNOWN_DISK_MANUFACTURERS,
     KNOWN_PART_MANUFACTURERS,
     KNOWN_RAM_CAPACITIES_GB,
     KNOWN_RAM_MANUFACTURERS,
+    all_known_accessory_models,
 )
 from server_store.services import parts
 from server_store.web.deps import get_db
@@ -18,7 +20,11 @@ router = APIRouter(prefix="/parts", tags=["parts"])
 
 def _suggestions(db: Session) -> dict:
     manufacturers = sorted(set(KNOWN_PART_MANUFACTURERS) | set(parts.distinct_manufacturers(db)))
-    models = sorted(set(parts.distinct_models(db)))
+
+    known_accessories = all_known_accessory_models()
+    known_models = {m for _, m in KNOWN_CPU_MODELS} | set(known_accessories["nic"]) | set(known_accessories["raid_card"])
+    models = sorted(known_models | set(parts.distinct_models(db)))
+
     return {
         "manufacturer_suggestions": manufacturers,
         "model_suggestions": models,

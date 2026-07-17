@@ -40,6 +40,26 @@ uv run alembic upgrade head
 instead, `createdb server_store` and use
 `postgresql+psycopg://<user>@/server_store`.
 
+### Resetting/bootstrapping the database
+
+```bash
+uv run store db reset          # wipes ALL data on whatever DATABASE_URL points to - prompts first
+uv run store db reset --yes    # same, no prompt (careful - this is the shared Neon DB by default)
+uv run store db seed           # just bootstrap catalog data, without deleting anything
+```
+
+`reset` prints which DB host it's about to wipe before asking for
+confirmation, since `DATABASE_URL` is a shared database by default, not a
+disposable local one. It re-seeds automatically afterward unless you pass
+`--no-seed`. Seeding inserts baseline `Part` catalog rows (zero stock, no
+fake `Machine`/inventory) for common CPU models and the RAID/NIC options
+listed in `KNOWN_SERVER_ACCESSORIES` - it's idempotent, safe to run
+repeatedly. Manufacturer/capacity autocomplete for machines and RAM/disk
+never depended on the database in the first place (`seed_suggestions.py`
+constants always apply); CPU/NIC/RAID-card free-text model autocomplete
+did depend on the database until this, since there was no static fallback
+list for those - `db seed` (or a fresh `db reset`) is what backs it now.
+
 ## CLI
 
 ```bash
