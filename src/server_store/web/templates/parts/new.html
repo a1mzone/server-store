@@ -50,12 +50,12 @@
         {% endfor %}
       </select>
     </label>
-    <label>Manufacturer <input name="manufacturer" id="manufacturer" list="manufacturer-suggestions-general" required value="{{ form.manufacturer if form else '' }}"></label>
-    <label>Model <input name="model" list="model-suggestions" placeholder="leave blank to auto-generate from spec fields below (ram/disk)" value="{{ form.model if form else '' }}"></label>
+    <label>Manufacturer <input name="manufacturer" id="manufacturer" required value="{{ form.manufacturer if form else '' }}"></label>
+    <label>Model <input name="model" placeholder="leave blank to auto-generate from spec fields below (ram/disk)" value="{{ form.model if form else '' }}"></label>
 
     <fieldset style="border:1px solid var(--border); border-radius:6px; margin-bottom:0.9rem; padding:0.8rem 1rem">
       <legend>Structured spec (ram / disk / cpu)</legend>
-      <label>Capacity (GB) <input name="capacity_gb" id="capacity_gb" type="number" list="capacity-suggestions-ram" placeholder="ram, disk" value="{{ form.capacity_gb if form else '' }}"></label>
+      <label>Capacity (GB) <input name="capacity_gb" id="capacity_gb" type="number" placeholder="ram, disk" value="{{ form.capacity_gb if form else '' }}"></label>
       <label>Speed (MHz) <input name="speed_mhz" type="number" placeholder="ram" value="{{ form.speed_mhz if form else '' }}"></label>
       <label>Module type
         <select name="module_type" id="module_type">
@@ -97,24 +97,29 @@
   </form>
 
   <script>
-    function onCategoryChange() {
-      const category = document.getElementById('category').value;
-      const manufacturer = document.getElementById('manufacturer');
-      const capacity = document.getElementById('capacity_gb');
+    const categorySelect = document.getElementById('category');
 
-      if (category === 'ram') {
-        manufacturer.setAttribute('list', 'manufacturer-suggestions-ram');
-        capacity.setAttribute('list', 'capacity-suggestions-ram');
+    const manufacturerLists = {
+      general: [...document.getElementById('manufacturer-suggestions-general').options].map((o) => o.value),
+      ram: [...document.getElementById('manufacturer-suggestions-ram').options].map((o) => o.value),
+      disk: [...document.getElementById('manufacturer-suggestions-disk').options].map((o) => o.value),
+    };
+    const capacityLists = {
+      ram: [...document.getElementById('capacity-suggestions-ram').options].map((o) => o.value),
+      disk: [...document.getElementById('capacity-suggestions-disk').options].map((o) => o.value),
+    };
+
+    attachAutocomplete(document.getElementById('manufacturer'), () => manufacturerLists[categorySelect.value] || manufacturerLists.general);
+    attachAutocomplete(document.getElementById('capacity_gb'), () => capacityLists[categorySelect.value] || []);
+    attachAutocomplete(document.querySelector('input[name="model"]'), 'model-suggestions');
+
+    function onCategoryChange() {
+      if (categorySelect.value === 'ram') {
         document.getElementById('module_form').value = 'RDIMM';
         document.getElementById('ecc').checked = true;
-      } else if (category === 'disk') {
-        manufacturer.setAttribute('list', 'manufacturer-suggestions-disk');
-        capacity.setAttribute('list', 'capacity-suggestions-disk');
-      } else {
-        manufacturer.setAttribute('list', 'manufacturer-suggestions-general');
       }
     }
-    document.getElementById('category').addEventListener('change', onCategoryChange);
+    categorySelect.addEventListener('change', onCategoryChange);
     onCategoryChange();
   </script>
 {% endblock %}

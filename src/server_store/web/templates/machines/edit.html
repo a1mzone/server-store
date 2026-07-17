@@ -15,15 +15,15 @@
   </datalist>
 
   <form class="stacked" method="post" action="/machines/{{ machine.id }}/edit" id="machine-form">
-    <label>Manufacturer <input name="manufacturer" id="manufacturer" list="manufacturer-suggestions" required value="{{ machine.manufacturer }}"></label>
-    <label>Model <input name="model" id="model" list="model-suggestions" required value="{{ machine.model }}"></label>
+    <label>Manufacturer <input name="manufacturer" id="manufacturer" required value="{{ machine.manufacturer }}"></label>
+    <label>Model <input name="model" id="model" required value="{{ machine.model }}"></label>
     <p id="known-spec-note" class="muted" style="display:none"></p>
 
     <label>Form factor <input name="form_factor" placeholder="2U rack" value="{{ machine.form_factor or '' }}"></label>
     <label>CPU sockets <input name="cpu_sockets" id="cpu_sockets" type="number" value="{{ machine.cpu_sockets or '' }}"></label>
     <label>RAM slots <input name="ram_slots" id="ram_slots" type="number" value="{{ machine.ram_slots or '' }}"></label>
     <label>Drive bays <input name="drive_bays" type="number" value="{{ machine.drive_bays or '' }}"></label>
-    <label>Bay size <input name="bay_size" list="bay-size-suggestions" placeholder='2.5&quot;, 3.5&quot;, or mixed - varies per unit' value="{{ machine.bay_size or '' }}"></label>
+    <label>Bay size <input name="bay_size" id="bay_size" placeholder='2.5&quot;, 3.5&quot;, or mixed - varies per unit' value="{{ machine.bay_size or '' }}"></label>
 
     <label>PSU (free-text override) <input name="psu" placeholder="leave blank to use count x wattage below" value="{{ machine.psu or '' }}"></label>
     <label>PSU count <input name="psu_count" type="number" placeholder="1, 2, or 4" value="{{ machine.psu_count or '' }}"></label>
@@ -90,6 +90,10 @@
 
     document.getElementById('manufacturer').addEventListener('change', applyKnownSpec);
     document.getElementById('model').addEventListener('change', applyKnownSpec);
+
+    attachAutocomplete(document.getElementById('manufacturer'), 'manufacturer-suggestions');
+    attachAutocomplete(document.getElementById('model'), 'model-suggestions');
+    attachAutocomplete(document.getElementById('bay_size'), 'bay-size-suggestions');
 
     function onSourceChange() {
       const select = document.getElementById('source_select');

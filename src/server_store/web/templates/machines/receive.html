@@ -4,7 +4,7 @@
 {% macro ram_row() %}
 <tr>
   <td><input name="ram_qty" type="number" min="1" style="width:4.5rem"></td>
-  <td><input name="ram_capacity_gb" type="number" min="1" list="capacity-suggestions-ram" style="width:6rem" placeholder="GB"></td>
+  <td><input name="ram_capacity_gb" type="number" min="1" style="width:6rem" placeholder="GB"></td>
   <td><input name="ram_speed_mhz" type="number" style="width:6rem" placeholder="MHz"></td>
   <td>
     <select name="ram_module_type">
@@ -27,14 +27,14 @@
       <option value="false">No</option>
     </select>
   </td>
-  <td><input name="ram_manufacturer" list="manufacturer-suggestions-ram" placeholder="optional"></td>
+  <td><input name="ram_manufacturer" placeholder="optional"></td>
 </tr>
 {% endmacro %}
 
 {% macro disk_row() %}
 <tr>
   <td><input name="disk_qty" type="number" min="1" style="width:4.5rem"></td>
-  <td><input name="disk_capacity_gb" type="number" min="1" list="capacity-suggestions-disk" style="width:6rem" placeholder="GB"></td>
+  <td><input name="disk_capacity_gb" type="number" min="1" style="width:6rem" placeholder="GB"></td>
   <td>
     <select name="disk_interface">
       <option value=""></option>
@@ -44,7 +44,7 @@
       <option value="NVMe PCIe">NVMe PCIe</option>
     </select>
   </td>
-  <td><input name="disk_manufacturer" list="manufacturer-suggestions-disk" placeholder="optional"></td>
+  <td><input name="disk_manufacturer" placeholder="optional"></td>
 </tr>
 {% endmacro %}
 
@@ -94,20 +94,18 @@
   <datalist id="bay-size-suggestions">
     {% for b in bay_size_suggestions %}<option value="{{ b }}">{% endfor %}
   </datalist>
-  <datalist id="nic-suggestions"></datalist>
-  <datalist id="raid-suggestions"></datalist>
 
   <form class="stacked" method="post" action="/machines/receive" id="receive-form">
     <h2>Machine</h2>
-    <label>Manufacturer <input name="manufacturer" id="manufacturer" list="manufacturer-suggestions" required></label>
-    <label>Model <input name="model" id="model" list="model-suggestions" required></label>
+    <label>Manufacturer <input name="manufacturer" id="manufacturer" required></label>
+    <label>Model <input name="model" id="model" required></label>
     <p id="known-spec-note" class="muted" style="display:none"></p>
 
     <label>Form factor <input name="form_factor" placeholder="2U rack"></label>
     <label>CPU sockets <input name="cpu_sockets" id="cpu_sockets" type="number"></label>
     <label>RAM slots <input name="ram_slots" id="ram_slots" type="number"></label>
     <label>Drive bays <input name="drive_bays" type="number"></label>
-    <label>Bay size <input name="bay_size" list="bay-size-suggestions" placeholder='2.5", 3.5", or mixed'></label>
+    <label>Bay size <input name="bay_size" id="bay_size" placeholder='2.5", 3.5", or mixed'></label>
     <label>PSU count <input name="psu_count" type="number" placeholder="1, 2, or 4"></label>
     <label>PSU wattage <input name="psu_watts" type="number" placeholder="e.g. 750"></label>
     <label>Condition <input name="condition" placeholder="refurbished"></label>
@@ -146,18 +144,18 @@
         {{ disk_row() }}
       </tbody>
     </table>
-    <button type="button" onclick="addRow('disk-row-template','disk-rows')" class="secondary">+ Add disk row</button>
+    <button type="button" onclick="addDiskRow()" class="secondary">+ Add disk row</button>
     <template id="disk-row-template">{{ disk_row() }}</template>
 
     <h2 style="margin-top:1.5rem">Network card / daughter card</h2>
     <p class="muted" id="nic-hint" style="display:none"></p>
     <label>Manufacturer <input name="nic_manufacturer" placeholder="optional if not applicable"></label>
-    <label>Model <input name="nic_model" list="nic-suggestions"></label>
+    <label>Model <input name="nic_model" id="nic_model"></label>
 
     <h2 style="margin-top:1.5rem">RAID card</h2>
     <p class="muted" id="raid-hint" style="display:none"></p>
     <label>Manufacturer <input name="raid_manufacturer" placeholder="optional if not applicable"></label>
-    <label>Model <input name="raid_model" list="raid-suggestions"></label>
+    <label>Model <input name="raid_model" id="raid_model"></label>
 
     <h2 style="margin-top:1.5rem">Extras / non-standard cards</h2>
     <table>
@@ -177,6 +175,22 @@
     const KNOWN_SPECS = {{ known_specs_json | safe }};
     const KNOWN_ACCESSORIES = {{ known_accessories_json | safe }};
     let currentRamType = null;
+    let currentAccessories = { nics: [], raid_cards: [] };
+
+    const ramManufacturerOptions = [...document.getElementById('manufacturer-suggestions-ram').options].map((o) => o.value);
+    const diskManufacturerOptions = [...document.getElementById('manufacturer-suggestions-disk').options].map((o) => o.value);
+    const ramCapacityOptions = [...document.getElementById('capacity-suggestions-ram').options].map((o) => o.value);
+    const diskCapacityOptions = [...document.getElementById('capacity-suggestions-disk').options].map((o) => o.value);
+
+    function attachRamRowAutocomplete(row) {
+      attachAutocomplete(row.querySelector('input[name="ram_capacity_gb"]'), () => ramCapacityOptions);
+      attachAutocomplete(row.querySelector('input[name="ram_manufacturer"]'), () => ramManufacturerOptions);
+    }
+
+    function attachDiskRowAutocomplete(row) {
+      attachAutocomplete(row.querySelector('input[name="disk_capacity_gb"]'), () => diskCapacityOptions);
+      attachAutocomplete(row.querySelector('input[name="disk_manufacturer"]'), () => diskManufacturerOptions);
+    }
 
     function addRow(templateId, tbodyId) {
       const tpl = document.getElementById(templateId);
@@ -189,17 +203,15 @@
       if (currentRamType) {
         clone.querySelector('select[name="ram_module_type"]').value = currentRamType;
       }
-      document.getElementById('ram-rows').appendChild(clone);
+      const tbody = document.getElementById('ram-rows');
+      tbody.appendChild(clone);
+      attachRamRowAutocomplete(tbody.lastElementChild);
     }
 
-    function fillDatalist(id, options) {
-      const list = document.getElementById(id);
-      list.innerHTML = '';
-      for (const opt of options) {
-        const el = document.createElement('option');
-        el.value = opt;
-        list.appendChild(el);
-      }
+    function addDiskRow() {
+      const tbody = document.getElementById('disk-rows');
+      addRow('disk-row-template', 'disk-rows');
+      attachDiskRowAutocomplete(tbody.lastElementChild);
     }
 
     function onSourceChange() {
@@ -244,16 +256,13 @@
       }
 
       const accessories = KNOWN_ACCESSORIES[key];
+      currentAccessories = accessories || { nics: [], raid_cards: [] };
       if (accessories) {
-        fillDatalist('nic-suggestions', accessories.nics || []);
-        fillDatalist('raid-suggestions', accessories.raid_cards || []);
         nicHint.textContent = 'Commonly fitted: ' + (accessories.nics || []).join(', ') || 'no typical options on file';
         raidHint.textContent = 'Commonly fitted: ' + (accessories.raid_cards || []).join(', ') || 'no typical options on file';
         nicHint.style.display = accessories.nics && accessories.nics.length ? 'block' : 'none';
         raidHint.style.display = accessories.raid_cards && accessories.raid_cards.length ? 'block' : 'none';
       } else {
-        fillDatalist('nic-suggestions', []);
-        fillDatalist('raid-suggestions', []);
         nicHint.style.display = 'none';
         raidHint.style.display = 'none';
       }
@@ -261,5 +270,14 @@
 
     document.getElementById('manufacturer').addEventListener('change', onModelChange);
     document.getElementById('model').addEventListener('change', onModelChange);
+
+    attachAutocomplete(document.getElementById('manufacturer'), 'manufacturer-suggestions');
+    attachAutocomplete(document.getElementById('model'), 'model-suggestions');
+    attachAutocomplete(document.getElementById('bay_size'), 'bay-size-suggestions');
+    attachAutocomplete(document.getElementById('nic_model'), () => currentAccessories.nics || []);
+    attachAutocomplete(document.getElementById('raid_model'), () => currentAccessories.raid_cards || []);
+
+    document.querySelectorAll('#ram-rows tr').forEach(attachRamRowAutocomplete);
+    document.querySelectorAll('#disk-rows tr').forEach(attachDiskRowAutocomplete);
   </script>
 {% endblock %}

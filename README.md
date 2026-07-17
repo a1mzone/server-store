@@ -197,10 +197,14 @@ uv run store-web
 
 Then open http://127.0.0.1:8000 - it covers the same workflow through
 forms, plus PDF download links on the invoice pages. Manufacturer/model
-fields autocomplete (native `<datalist>`, no JS) from a small seed list of
-common Dell/HP servers and component manufacturers
-(`src/server_store/seed_suggestions.py`), merged with whatever's already in
-your database - so it grows as you add real data.
+fields autocomplete from a small seed list of common Dell/HP servers and
+component manufacturers (`src/server_store/seed_suggestions.py`), merged
+with whatever's already in your database - so it grows as you add real
+data. Suggestions render via a small custom JS dropdown
+(`static/autocomplete.js`) rather than the native `<datalist>` element -
+datalist's suggestion popup turned out to be unreliable in some Chromium
+builds (worked fine in Firefox, silently showed nothing in Chromium on the
+same machine), so this avoids depending on it at all.
 
 ## Data model
 

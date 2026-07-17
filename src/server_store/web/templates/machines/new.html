@@ -13,15 +13,15 @@
   </datalist>
 
   <form class="stacked" method="post" action="/machines/new" id="machine-form">
-    <label>Manufacturer <input name="manufacturer" id="manufacturer" list="manufacturer-suggestions" required></label>
-    <label>Model <input name="model" id="model" list="model-suggestions" required></label>
+    <label>Manufacturer <input name="manufacturer" id="manufacturer" required></label>
+    <label>Model <input name="model" id="model" required></label>
     <p id="known-spec-note" class="muted" style="display:none"></p>
 
     <label>Form factor <input name="form_factor" placeholder="2U rack"></label>
     <label>CPU sockets <input name="cpu_sockets" id="cpu_sockets" type="number"></label>
     <label>RAM slots <input name="ram_slots" id="ram_slots" type="number"></label>
     <label>Drive bays <input name="drive_bays" type="number"></label>
-    <label>Bay size <input name="bay_size" list="bay-size-suggestions" placeholder='2.5&quot;, 3.5&quot;, or mixed - varies per unit'></label>
+    <label>Bay size <input name="bay_size" id="bay_size" placeholder='2.5&quot;, 3.5&quot;, or mixed - varies per unit'></label>
 
     <label>PSU (free-text override) <input name="psu" placeholder="leave blank to use count x wattage below"></label>
     <label>PSU count <input name="psu_count" type="number" placeholder="1, 2, or 4"></label>
@@ -69,6 +69,10 @@
 
     document.getElementById('manufacturer').addEventListener('change', applyKnownSpec);
     document.getElementById('model').addEventListener('change', applyKnownSpec);
+
+    attachAutocomplete(document.getElementById('manufacturer'), 'manufacturer-suggestions');
+    attachAutocomplete(document.getElementById('model'), 'model-suggestions');
+    attachAutocomplete(document.getElementById('bay_size'), 'bay-size-suggestions');
 
     function onSourceChange() {
       const select = document.getElementById('source_select');
