@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Invoices - Server Store{% endblock %}
+{% block content %}
+  <div class="toolbar">
+    <h1>Invoices</h1>
+  </div>
+  <table>
+    <thead><tr><th>ID</th><th>Number</th><th>Order</th><th>Issue Date</th><th>Due Date</th><th>Status</th><th>PDF</th></tr></thead>
+    <tbody>
+      {% for inv in invoices %}
+      <tr>
+        <td><a href="/invoices/{{ inv.id }}">#{{ inv.id }}</a></td>
+        <td>{{ inv.internal_number }}</td>
+        <td><a href="/orders/{{ inv.order_id }}">#{{ inv.order_id }}</a></td>
+        <td>{{ inv.issue_date }}</td>
+        <td>{{ inv.due_date or "-" }}</td>
+        <td><span class="badge {{ inv.status.value }}">{{ inv.status.value }}</span></td>
+        <td>{% if inv.pdf_path %}<a href="/invoices/{{ inv.id }}/pdf">Download</a>{% else %}-{% endif %}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" class="muted">No invoices yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

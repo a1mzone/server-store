@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Invoice {{ invoice.internal_number }} - Server Store{% endblock %}
+{% block content %}
+  <h1>{{ invoice.internal_number }}
+    <span class="badge {{ invoice.status.value }}">{{ invoice.status.value }}</span>
+  </h1>
+  <p>Order: <a href="/orders/{{ invoice.order_id }}">#{{ invoice.order_id }}</a></p>
+  <p>Issue date: {{ invoice.issue_date }} &middot; Due date: {{ invoice.due_date or "-" }}</p>
+  {% if invoice.external_number %}<p>External number: {{ invoice.external_number }}</p>{% endif %}
+
+  <div class="toolbar">
+    {% if invoice.pdf_path %}
+      <a class="button" href="/invoices/{{ invoice.id }}/pdf">Download PDF</a>
+    {% else %}
+      <form method="post" action="/invoices/{{ invoice.id }}/generate" style="display:inline">
+        <button class="button" type="submit">Generate PDF</button>
+      </form>
+    {% endif %}
+  </div>
+{% endblock %}
